@@ -103,6 +103,9 @@
     $('cAmount').parentElement.classList.toggle('unusual', !!unusual);
     const items = (r.items || []).filter((i) => i.name);
     $('cItems').innerHTML = items.map((i) => `<li><span>${esc(itemText(i))}</span><span>${i.price ? rupee(i.price) : ''}</span></li>`).join('');
+    if (r.intent === 'payment' || r.intent === 'cash_sale') {
+      $('cExtra').innerHTML = `<div class="slip-row"><span>ఎలా వచ్చింది</span><b>${r.method === 'upi' ? 'UPI' : 'Cash (నగదు)'}</b></div>`;
+    }
     $('cDueRow').classList.toggle('hidden', !r.dueDate);
     $('cDue').textContent = r.dueDate ? `${fmtDate(r.dueDate)}${r.dueLabel ? ` (${r.dueLabel})` : ''}` : '';
     card.classList.remove('hidden');
@@ -175,7 +178,8 @@
 
   /** One row: who, what, when, how much, plus proof (play the recording) and undo. */
   function entryRow(e, { withName = true } = {}) {
-    const sign = e.intent === 'payment' ? '−' : e.intent === 'credit' ? '+' : '';
+    // Red = అప్పు given; green = money received (జమ or a cash sale), with Cash/UPI underneath.
+    const method = e.intent === 'credit' ? '<span class="pill appu">అప్పు</span>' : `<span class="pill ${e.method === 'upi' ? 'upi' : 'cash'}">${e.method === 'upi' ? 'UPI' : 'Cash'}</span>`;
     const items = (e.items || []).filter((i) => i.name).map(itemText).join(', ');
     const walk = e.customer && e.customer.walkIn;
     const name = withName && e.customer ? e.customer.name : TYPE_TE[e.intent];
@@ -186,7 +190,7 @@
     const play = e.audio ? `<button type="button" class="play" data-play="${e.id}">▶ వినండి</button>` : '';
     const undo = withName ? `<button type="button" data-undo="${e.id}">తీసివేయి</button>` : '';
     return `<li>${av}<div class="main"><div class="who">${esc(name)}</div>${items ? `<div class="sub">${esc(items)}</div>` : ''}<div class="meta">${time}${walk ? ', నగదు అమ్మకం' : ''}</div>${heard}</div>
-      <div class="end"><div class="amt ${e.intent}">${sign}${rupee(e.amount)}</div><div class="tools">${play}${undo}</div></div></li>`;
+      <div class="end"><div class="amt ${e.intent}">${rupee(e.amount)}</div>${method}<div class="tools">${play}${undo}</div></div></li>`;
   }
 
   /** One place that moves the conversation forward after the server answers. */

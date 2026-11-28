@@ -46,8 +46,8 @@ function confirmReply(r, { unusualAmount = false } = {}) {
     lines.push(`${name} కి ${itemsTe ? `${itemsTe}, ` : ''}${rupees(r.amount)} అప్పు${dueText(r)}.`);
     en.push(`Credit ₹${r.amount} to ${nm}${itemsEn ? ` for ${itemsEn}` : ''}${r.dueDate ? `, due ${r.dueDate}` : ''}.`);
   } else if (r.intent === 'payment') {
-    lines.push(`${name} నుంచి ${rupees(r.amount)} వచ్చాయి.`);
-    en.push(`Payment of ₹${r.amount} received from ${nm}.`);
+    lines.push(`${name} నుంచి ${rupees(r.amount)} ${r.method === 'upi' ? 'UPI లో' : 'నగదుగా'} వచ్చాయి.`);
+    en.push(`Payment of ₹${r.amount} received from ${nm} by ${r.method === 'upi' ? 'UPI' : 'cash'}.`);
   } else if (r.intent === 'cash_sale') {
     lines.push(`${name} ${rupees(r.amount)} సరుకు, డబ్బు ఇచ్చేశారు.`);
     en.push(`Cash sale of ₹${r.amount} to ${nm} (no credit).`);
@@ -149,7 +149,7 @@ const TYPE_TE = { credit: 'అప్పు', payment: 'జమ', cash_sale: 'న�
 function receiptMessage(entry, customer, balance, shopName) {
   const lines = [`నమస్కారం ${customer.name} గారు, ${shopName} నుంచి:`, ''];
   if (entry.intent === 'payment') {
-    lines.push(`${istTime(entry.createdAt)} – ₹${entry.amount} జమ అయ్యింది. ధన్యవాదాలు.`);
+    lines.push(`${istTime(entry.createdAt)} – ₹${entry.amount} జమ అయ్యింది (${entry.method === 'upi' ? 'UPI' : 'నగదు'}). ధన్యవాదాలు.`);
   } else {
     lines.push(`${istTime(entry.createdAt)} – ${TYPE_TE[entry.intent]} ₹${entry.amount}`);
     for (const i of entry.items || []) if (i.name) lines.push(`• ${itemLine(i)}`);

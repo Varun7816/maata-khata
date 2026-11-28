@@ -203,3 +203,29 @@ test('"నగదు" and units are never taken as a customer name; no name + pai
     assert.equal(r.newCustomerName, null, s);
   }
 });
+
+test('paneer and other new items; stock said in any order', () => {
+  const a = parse('పనీర్ 10 ప్యాకెట్లు వచ్చాయి', ctx);
+  assert.equal(a.intent, 'stock_in');
+  assert.deepEqual(a.stock.map((i) => [i.en, i.qty, i.unit]), [['paneer', 10, 'ప్యాకెట్']]);
+  const b = parse('కొత్త సరుకు వచ్చింది 10 ప్యాకెట్లు పనీర్ 80 కి కొన్నాను 95 కి అమ్ముతాను', ctx);
+  assert.deepEqual(b.stock.map((i) => [i.en, i.qty, i.cost, i.sell]), [['paneer', 10, 80, 95]]);
+});
+
+test('from the Stock screen, a bare "10 packets paneer" is new stock', () => {
+  const r = parse('10 packets paneer', { ...ctx, forceStock: true });
+  assert.equal(r.intent, 'stock_in');
+  assert.deepEqual(r.stock.map((i) => [i.en, i.qty]), [['paneer', 10]]);
+});
+
+test('an item after a unit is never taken as a customer name', () => {
+  const r = parse('2 ప్యాకెట్లు పనీర్ కొన్నాడు', ctx);
+  assert.equal(r.newCustomerName, null);
+  assert.deepEqual(r.items.map((i) => [i.en, i.qty]), [['paneer', 2]]);
+});
+
+test('a number or item after the name does not make the match fuzzy', () => {
+  for (const s of ['Ramesh 2 packets paneer appu', 'రమేష్ 2 కిలో బియ్యం అప్పు', 'Ramesh biyyam 120 appu']) {
+    assert.equal(parse(s, ctx).customer.name, 'రమేష్', s);
+  }
+});

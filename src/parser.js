@@ -48,6 +48,22 @@ const ITEM_LIST = [
   ['బెల్లం', 'jaggery', 'bellam', 'బెల్లం', 'gud'],
   ['వెల్లుల్లి', 'garlic', 'vellulli', 'వెల్లుల్లి', 'garlic'],
   ['అల్లం', 'ginger', 'allam', 'అల్లం', 'ginger'],
+  ['పనీర్', 'paneer', 'paneer', 'panir', 'పనీర్', 'పన్నీర్'],
+  ['వెన్న', 'butter', 'butter', 'బటర్', 'venna', 'వెన్న'],
+  ['నెయ్యి', 'ghee', 'ghee', 'neyyi', 'నెయ్యి', 'నెయ్'],
+  ['చీజ్', 'cheese', 'cheese', 'చీజ్'],
+  ['చాక్లెట్లు', 'chocolates', 'chocolate', 'chocolates', 'చాక్లెట్', 'చాక్లెట్లు'],
+  ['చిప్స్', 'chips', 'chips', 'lays', 'kurkure', 'చిప్స్'],
+  ['జ్యూస్', 'juice', 'juice', 'frooti', 'maaza', 'జ్యూస్'],
+  ['ఐస్ క్రీమ్', 'ice cream', 'icecream', 'ఐస్క్రీమ్', 'ఐస్‌క్రీమ్'],
+  ['శనగపిండి', 'besan', 'besan', 'senagapindi', 'శనగపిండి'],
+  ['పెసరపప్పు', 'moong dal', 'pesarapappu', 'పెసరపప్పు', 'moong'],
+  ['కొబ్బరి నూనె', 'coconut oil', 'kobbari', 'కొబ్బరి', 'coconut'],
+  ['అటుకులు', 'poha', 'atukulu', 'అటుకులు', 'poha'],
+  ['సేమియా', 'vermicelli', 'semiya', 'సేమియా', 'vermicelli'],
+  ['పుల్లలు', 'matchbox', 'aggipetti', 'అగ్గిపెట్టె', 'matchbox', 'matches'],
+  ['డిటర్జెంట్', 'detergent', 'surf', 'rin', 'tide', 'detergent', 'సర్ఫ్', 'డిటర్జెంట్'],
+  ['బ్యాటరీ', 'batteries', 'battery', 'batteries', 'బ్యాటరీ'],
 ];
 const ITEMS = new Map();
 for (const [te, en, ...spellings] of ITEM_LIST) {
@@ -168,6 +184,13 @@ function findAmountAndItems(tokens) {
       if (q && !usedNum.has(q)) { entry.qty = q.value; usedNum.add(q); }
     }
     // A number right after the item (and not a quantity of the next item) is its price.
+    // "పనీర్ 10 ప్యాకెట్లు": a quantity and unit said after the item.
+    const afterQty = numAt.get(i + 1);
+    if (entry.qty === null && afterQty && !usedNum.has(afterQty) && isUnit(tokens[afterQty.end])) {
+      entry.qty = afterQty.value;
+      entry.unit = unitName(tokens[afterQty.end]);
+      usedNum.add(afterQty);
+    }
     // Not when rupees follow: "60 rupayalu" after the last item is the total.
     const after = numAt.get(i + 1);
     if (after && !usedNum.has(after)) {
@@ -224,7 +247,11 @@ function matchCustomers(tokens, customers) {
   const matches = new Map();
   for (let i = 0; i < tokens.length; i++) {
     const one = nameKey(cleanName(tokens[i].raw));
-    const second = tokens[i + 1] ? nameKey(cleanName(tokens[i + 1].raw)) : '';
+    // Only a name-like word can be a surname ("Ramesh Kumar"), never "2", "kilo" or "biyyam".
+    const nxt = tokens[i + 1];
+    const nameLike = nxt && !/^\d/.test(nxt.n) && !isUnit(nxt) && !itemFor(nxt) && !NAME_STOP.has(nxt.n)
+      && !CURRENCY.has(nxt.n) && !CREDIT_WORDS.has(nxt.n) && !startsWithAny(nxt.n, [...TOOK_STEMS, ...PAID_STEMS, ...WILL_PAY_STEMS]);
+    const second = nameLike ? nameKey(cleanName(nxt.raw)) : '';
     const two = second ? `${one} ${second}` : null; // "garu" etc. reduce to nothing
     if (!one || one.length < 2) continue;
     for (const c of customers) {
@@ -247,6 +274,9 @@ function guessNewName(tokens, usedIdx) {
   for (let i = 0; i < tokens.length; i++) {
     const t = tokens[i];
     if (usedIdx.has(i) || NAME_STOP.has(t.n) || CURRENCY.has(t.n) || isUnit(t) || itemFor(t)) continue;
+    // A word right after "10 packets" / "5" is the thing bought ("10 packets paneer"), not a person.
+    const prev = tokens[i - 1];
+    if (prev && (isUnit(prev) || /^\d/.test(prev.n))) continue;
     if (CREDIT_WORDS.has(t.n) || QUESTION_WORDS.has(t.n) || TODAY_WORDS.has(t.n)) continue;
     if (startsWithAny(t.n, [...TOOK_STEMS, ...PAID_STEMS, ...WILL_PAY_STEMS])) continue;
     if (/^\d/.test(t.n) || t.n.length < 2) continue;
@@ -358,6 +388,9 @@ function nearest(tokens, num, stems) {
 
 function isStockIn(tokens) {
   const ns = tokens.map((t) => t.n);
+  // "పనీర్ 10 ప్యాకెట్లు వచ్చాయి": goods (not money) arrived.
+  const goodsArrived = has(tokens, ARRIVED_WORDS) && tokens.some((t) => itemFor(t)) && findNumbers(tokens).length > 0 && !has(tokens, CURRENCY);
+  if (goodsArrived) return true;
   if (ns.some((n) => ['konanu', 'konam', 'konamu', 'tecanu', 'tecam', 'tepincanu', 'konugolu'].some((s) => n.startsWith(s)))) return true;
   if (has(tokens, STOCK_WORDS) && (has(tokens, ARRIVED_WORDS) || ns.includes('add') || ns.includes('in'))) return true;
   return false;
@@ -452,7 +485,8 @@ function parse(text, ctx = {}) {
     Object.assign(result, { intent: 'query', query: stockQuery.type, stockItem: stockQuery.item || null, confidence: 0.9 });
     return result;
   }
-  if (isStockIn(tokens)) {
+  // From the Stock screen, every sentence is new stock unless it is a question or yes/no.
+  if (isStockIn(tokens) || ctx.forceStock) {
     const stock = parseStockIn(tokens, text, now);
     Object.assign(result, { intent: 'stock_in', stock: stock.items, confidence: 0.85 });
     if (!stock.items.length) result.missing.push('item');

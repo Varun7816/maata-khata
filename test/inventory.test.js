@@ -36,3 +36,28 @@ test('profit earned counts sales at their price minus first-in cost', () => {
   assert.equal(rice.profit30, 50 * 8 + 5 * 8);
   assert.ok(r.totals.profit30 > 0);
 });
+
+// Stock money: sold in 30 days, and profit earned, must match what was actually sold.
+const riceIn = (qty, cost, sell, d = 10) => ({ name: 'బియ్యం', en: 'rice', unit: 'కిలో', qty, cost, sell, createdAt: ago(d) });
+const riceSale = (qty, amount, d = 1, unit = 'కిలో') => ({ intent: 'credit', amount, createdAt: ago(d), items: [{ name: 'బియ్యం', en: 'rice', qty, unit }] });
+const money = (ins, sales) => {
+  const r = inventoryReport(ins, sales, now);
+  return { left: r.products[0].qty, sold: r.totals.sales30, profit: r.totals.profit30, invested: r.totals.invested };
+};
+
+test('half a kilo is half a kilo, in stock and in money', () => {
+  assert.deepEqual(money([riceIn(10, 40, 48)], [riceSale(0.5, 24)]), { left: 9.5, sold: 24, profit: 4, invested: 380 });
+  assert.deepEqual(money([riceIn(10, 40, 48)], [riceSale(1.5, 72)]), { left: 8.5, sold: 72, profit: 12, invested: 340 });
+});
+
+test('grams are taken out of stock kept in kilos', () => {
+  assert.deepEqual(money([riceIn(10, 40, 48)], [riceSale(500, 24, 1, 'గ్రాములు')]), { left: 9.5, sold: 24, profit: 4, invested: 380 });
+});
+
+test('sales from before the stock was added do not use it up', () => {
+  assert.deepEqual(money([riceIn(10, 40, 48, 1)], [riceSale(2, 96, 3)]), { left: 10, sold: 0, profit: 0, invested: 400 });
+});
+
+test('no buying price means no profit is claimed', () => {
+  assert.deepEqual(money([riceIn(10, null, null)], [riceSale(2, 100)]), { left: 8, sold: 100, profit: 0, invested: 0 });
+});

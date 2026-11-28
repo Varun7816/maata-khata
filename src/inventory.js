@@ -31,7 +31,10 @@ function collect(stockIns, entries) {
     if (e.intent !== 'credit' && e.intent !== 'cash_sale') continue;
     for (const item of e.items || []) {
       if (!item.name) continue;
-      get(item).sales.push({ qty: item.qty || 1, at: e.createdAt, price: item.price });
+      // What the item actually sold for: its own price, or its share of the entry when it is the only item.
+      const named = (e.items || []).filter((i) => i.name);
+      const price = item.price || (named.length === 1 ? e.amount : null);
+      get(item).sales.push({ qty: item.qty || 1, at: e.createdAt, price });
     }
   }
   return [...products.values()];
@@ -61,6 +64,27 @@ function analyse(p, now) {
 
   const since = (days) => p.sales.filter((x) => now - new Date(x.at) <= days * DAY).reduce((s, x) => s + x.qty, 0);
   const sold30 = since(30);
+  // Money made from this item in the last 30 days: what it sold for minus what it cost (first in, first out).
+  let revenue30 = 0;
+  let profit30 = 0;
+  {
+    let consumed = 0;
+    // The batch the n-th unit ever sold came from (first in, first out).
+    const batchAt = (unitIndex) => {
+      let n = unitIndex;
+      for (const b of batches) { if (n < b.qty) return b; n -= b.qty; }
+      return batches[batches.length - 1] || {};
+    };
+    for (const sale of [...p.sales].sort((a, b) => a.at.localeCompare(b.at))) {
+      const recent = now - new Date(sale.at) <= 30 * DAY;
+      for (let k = 0; k < sale.qty; k++) {
+        const b = batchAt(consumed);
+        const unitSell = sale.price ? sale.price / sale.qty : (b.sell || 0);
+        if (recent) { revenue30 += unitSell; profit30 += unitSell - (b.cost || 0); }
+        consumed += 1;
+      }
+    }
+  }
   const sold7 = since(7);
   const perDay = sold30 / 30;
   const daysLeft = perDay > 0 ? qty / perDay : null;
@@ -93,6 +117,7 @@ function analyse(p, now) {
     daysLeft: daysLeft === null ? null : Math.round(daysLeft), cost, sell,
     margin: margin === null ? null : Math.round(margin * 1000) / 10,
     invested: Math.round(invested), worth: Math.round(worth),
+    revenue30: Math.round(revenue30), profit30: Math.round(profit30),
     nextExpiry, expiresInDays, lastIn: latest.at || null, flags, avoid,
   };
 }
@@ -104,7 +129,14 @@ function inventoryReport(stockIns, entries, now = new Date()) {
   const invested = tracked.reduce((s, p) => s + p.invested, 0);
   const worth = tracked.reduce((s, p) => s + p.worth, 0);
   return {
-    totals: { invested, worth, profit: worth - invested, products: tracked.length },
+    totals: {
+      invested, // stock in the shop now, at what it cost
+      worth,
+      profit: worth - invested, // still to be made, if all of it sells
+      sales30: tracked.reduce((s, p) => s + p.revenue30, 0), // sold in the last 30 days
+      profit30: tracked.reduce((s, p) => s + p.profit30, 0), // profit already made in the last 30 days
+      products: tracked.length,
+    },
     topSellers: all.filter((p) => p.sold30 > 0).sort((a, b) => b.sold30 - a.sold30).slice(0, 10),
     out: tracked.filter((p) => p.flags.includes('out')),
     low: tracked.filter((p) => p.flags.includes('low')),

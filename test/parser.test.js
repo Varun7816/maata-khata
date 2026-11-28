@@ -194,3 +194,12 @@ test('saying appu or paid in the sentence needs no question', () => {
   assert.ok(!parse('ఫణి 5 బ్రెడ్ ప్యాకెట్లు కొన్నాడు, రేపు ఇస్తాడు', ctx).missing.includes('paytype'));
   assert.equal(parse('ఫణి 5 బ్రెడ్ ప్యాకెట్లు కొన్నాడు, డబ్బు ఇచ్చేశాడు', ctx).intent, 'cash_sale');
 });
+
+test('"నగదు" and units are never taken as a customer name; no name + paid = walk-in sale', () => {
+  for (const s of ['5 బ్రెడ్ ప్యాకెట్లు నగదు ఇచ్చాడు', '5 బ్రెడ్ ప్యాకెట్లు కొన్నాడు నగదు ఇచ్చాడు', '5 bread packets teeskunnadu cash icchadu']) {
+    const r = parse(s, ctx);
+    assert.equal(r.intent, 'cash_sale', s);
+    assert.equal(r.walkIn, true, s);
+    assert.equal(r.newCustomerName, null, s);
+  }
+});

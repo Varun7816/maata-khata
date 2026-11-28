@@ -609,8 +609,8 @@
   }
   function renderStock(r) {
     $('sInvested').textContent = rupee(r.totals.invested);
-    $('sWorth').textContent = rupee(r.totals.worth);
-    $('sProfit').textContent = rupee(r.totals.profit);
+    $('sWorth').textContent = rupee(r.totals.sales30);
+    $('sProfit').textContent = rupee(r.totals.profit30);
     const attention = r.out.length + r.low.length + r.expiring.length;
     $('stockCount').textContent = attention;
     $('stockCount').classList.toggle('hidden', !attention);

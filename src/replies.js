@@ -33,13 +33,16 @@ function enName(nameOrCustomer) {
 
 /** Read-back for an entry waiting for "sare". */
 function confirmReply(r, { unusualAmount = false } = {}) {
-  const name = displayName(r);
-  const nm = enName(name);
+  const name = r.walkIn ? 'నగదు కస్టమర్' : displayName(r);
+  const nm = r.walkIn ? 'walk-in' : enName(name);
   const lines = [];
   const en = [];
   const itemsTe = (r.items || []).filter((i) => i.name).map((i) => i.name).join(', ');
   const itemsEn = (r.items || []).filter((i) => i.en || i.name).map((i) => `${i.qty ? `${i.qty} ` : ''}${i.en || i.name}`).join(', ');
-  if (r.intent === 'credit') {
+  if (r.intent === 'cash_sale' && r.walkIn) {
+    lines.push(`నగదు అమ్మకం: ${itemsTe ? `${itemsTe}, ` : ''}${rupees(r.amount)}.`);
+    en.push(`Cash sale${itemsEn ? ` of ${itemsEn}` : ''}: ₹${r.amount}.`);
+  } else if (r.intent === 'credit') {
     lines.push(`${name} కి ${itemsTe ? `${itemsTe}, ` : ''}${rupees(r.amount)} అప్పు${dueText(r)}.`);
     en.push(`Credit ₹${r.amount} to ${nm}${itemsEn ? ` for ${itemsEn}` : ''}${r.dueDate ? `, due ${r.dueDate}` : ''}.`);
   } else if (r.intent === 'payment') {
@@ -71,7 +74,9 @@ function clarifyReply(r) {
     const names = r.customerOptions.slice(0, 3).map((c) => `${c.name} ఆ`).join(', ');
     return { te: `${names}?`, en: `Which customer: ${r.customerOptions.map(enName).join(' or ')}?` };
   }
-  if (r.missing.includes('customer')) return { te: 'ఎవరికి?', en: 'For which customer?' };
+  if (r.missing.includes('item')) return { te: 'ఏ సరుకు వచ్చింది? ఉదా: 50 కిలోల బియ్యం.', en: 'Which item came in? For example: 50 kilo rice.' };
+  if (r.missing.includes('qty')) return { te: 'ఎంత వచ్చింది? ఉదా: 50 కిలోలు.', en: 'How much came in? For example: 50 kilo.' };
+  if (r.missing.includes('customer')) return { te: 'ఎవరికి? లేక నగదు అమ్మకమా?', en: 'For which customer, or was it a cash sale?' };
   if (r.missing.includes('amount')) return { te: 'ఎంత రూపాయలు?', en: 'How many rupees?' };
   if (r.missing.includes('intent')) {
     return { te: 'అప్పా, లేక డబ్బు ఇచ్చారా?', en: 'Is this credit, or did they pay?' };
@@ -161,4 +166,69 @@ function statementMessage(customer, entries, shopName) {
   return lines.join('\n');
 }
 
-module.exports = { receiptMessage, statementMessage, confirmReply, clarifyReply, savedReply, balanceReply, todayReply, topReply, reminderMessage };
+const unitTe = (u) => (u ? ` ${u}` : '');
+
+/** Read-back for new stock: item, quantity, buying and selling price, expiry. */
+function stockConfirmReply(r) {
+  const te = []; const en = [];
+  for (const i of r.stock) {
+    let line = `${i.qty}${unitTe(i.unit)} ${i.name}`;
+    if (i.cost) line += `, ${i.cost} కి కొన్నారు`;
+    if (i.sell) line += `, ${i.sell} కి అమ్ముతారు`;
+    if (i.expiry) line += `, గడువు ${i.expiry}`;
+    te.push(`${line}.`);
+    en.push(`${i.qty}${unitTe(i.unit)} ${i.en || i.name}${i.cost ? `, bought at ₹${i.cost}` : ''}${i.sell ? `, selling at ₹${i.sell}` : ''}${i.expiry ? `, expires ${i.expiry}` : ''}.`);
+  }
+  const first = r.stock[0];
+  if (first && first.cost) {
+    const total = Math.round(first.cost * first.qty);
+    te.push(`పెట్టుబడి ${rupees(total)}.`);
+    en.push(`Investment ₹${total}${first.sell ? `, profit if all sold ₹${Math.round((first.sell - first.cost) * first.qty)}` : ''}.`);
+  }
+  te.push('సరేనా?');
+  en.push('Say "sare" to add it to stock.');
+  return { te: te.join(' '), en: en.join(' ') };
+}
+
+function stockSavedReply(products) {
+  const te = products.map((p) => `ఇప్పుడు ${p.name} ${p.qty}${unitTe(p.unit)} ఉంది.`).join(' ');
+  const en = products.map((p) => `${p.en || p.name}: ${p.qty}${unitTe(p.unit)} in stock now.`).join(' ');
+  return { te: `స్టాక్‌లో చేర్చాను. ${te}`, en: `Added to stock. ${en}` };
+}
+
+/** After a sale, warn if an item is running out. */
+function lowStockNote(products) {
+  const low = products.filter((p) => p && (p.flags.includes('out') || p.flags.includes('low')));
+  if (!low.length) return null;
+  return {
+    te: low.map((p) => (p.qty <= 0 ? `${p.name} అయిపోయింది.` : `${p.name} ${p.qty}${unitTe(p.unit)} మాత్రమే మిగిలింది.`)).join(' '),
+    en: low.map((p) => (p.qty <= 0 ? `${p.en || p.name} is out of stock.` : `Only ${p.qty}${unitTe(p.unit)} ${p.en || p.name} left.`)).join(' '),
+  };
+}
+
+function stockItemReply(p, item) {
+  if (!p) return { te: `${item.name} స్టాక్ నమోదు లేదు.`, en: `No stock recorded for ${item.en || item.name}.` };
+  if (p.qty <= 0) return { te: `${p.name} అయిపోయింది.`, en: `${p.en || p.name} is out of stock.` };
+  const days = p.daysLeft !== null ? ` ఇంకా దాదాపు ${p.daysLeft} రోజులకు సరిపోతుంది.` : '';
+  return { te: `${p.name} ${p.qty}${unitTe(p.unit)} ఉంది.${days}`, en: `${p.en || p.name}: ${p.qty}${unitTe(p.unit)} in stock${p.daysLeft !== null ? `, about ${p.daysLeft} days of sales` : ''}.` };
+}
+
+function stockOutReply(report) {
+  const names = [...report.out, ...report.low];
+  if (!names.length) return { te: 'ఏదీ అయిపోలేదు.', en: 'Nothing is out of stock.' };
+  return {
+    te: `అయిపోయినవి లేదా తక్కువ ఉన్నవి: ${names.map((p) => p.name).join(', ')}.`,
+    en: `Out or running low: ${names.map((p) => p.en || p.name).join(', ')}.`,
+  };
+}
+
+function topItemsReply(report) {
+  const top = report.topSellers.slice(0, 5);
+  if (!top.length) return { te: 'ఇంకా అమ్మకాలు నమోదు కాలేదు.', en: 'No sales recorded yet.' };
+  return {
+    te: `ఎక్కువ అమ్ముడయ్యేవి: ${top.map((p) => p.name).join(', ')}.`,
+    en: `Fastest selling: ${top.map((p) => p.en || p.name).join(', ')}.`,
+  };
+}
+
+module.exports = { stockConfirmReply, stockSavedReply, lowStockNote, stockItemReply, stockOutReply, topItemsReply, receiptMessage, statementMessage, confirmReply, clarifyReply, savedReply, balanceReply, todayReply, topReply, reminderMessage };

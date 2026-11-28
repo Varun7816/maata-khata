@@ -651,7 +651,45 @@ function parse(text, ctx = {}) {
  * Apply a short follow-up to an entry waiting for confirmation:
  * "150 rupayalu" or "amount 150" changes the amount, a name changes the customer.
  */
+/**
+ * Add what was said after a pause to the stock entry being confirmed:
+ * "95 కి అమ్ముతాను", "expiry డిసెంబర్", "కొన్న ధర 80". Returns the updated entry, or null.
+ */
+function addToStockEntry(pending, text, ctx) {
+  const tokens = tokenize(text);
+  const now = ctx.now || new Date();
+  // A new item with a quantity is a new stock sentence, not an addition.
+  if (tokens.some((t) => itemFor(t)) && findNumbers(tokens).length) return null;
+  const first = { ...pending.stock[0] };
+  let changed = false;
+  const expiry = findExpiry(tokens, text, now);
+  if (expiry && expiry.date) { first.expiry = expiry.date; changed = true; }
+  const used = expiry ? expiry.used : new Set();
+  const nums = findNumbers(tokens).filter((n) => ![...Array(n.end - n.start).keys()].some((k) => used.has(n.start + k)));
+  const loose = [];
+  for (const n of nums) {
+    const b = nearest(tokens, n, BUY_STEMS);
+    const sl = nearest(tokens, n, SELL_STEMS);
+    if (b < sl) { first.cost = n.value; changed = true; } else if (sl < b) { first.sell = n.value; changed = true; } else loose.push(n.value);
+  }
+  // A bare number: fill whichever price is still missing (buying price first).
+  for (const v of loose) {
+    if (first.cost === null || first.cost === undefined) first.cost = v;
+    else if (first.sell === null || first.sell === undefined) first.sell = v;
+    else continue;
+    changed = true;
+  }
+  if (!changed) return null;
+  return { ...pending, stock: [first, ...pending.stock.slice(1)], missing: [] };
+}
+
 function applyCorrection(pending, text, ctx = {}) {
+  if (pending.intent === 'stock_in' && Array.isArray(pending.stock) && pending.stock.length) {
+    const yesNo = parse(text, ctx);
+    if (yesNo.intent === 'confirm_yes' || yesNo.intent === 'confirm_no') return { kind: yesNo.intent };
+    const added = addToStockEntry(pending, text, ctx);
+    if (added) return { kind: 'corrected', result: added };
+  }
   const fresh = parse(text, ctx);
   const tokens = tokenize(text);
   const saysNew = tokens.some((t) => ['kotha', 'kota', 'new'].includes(t.n) || t.raw === 'కొత్త');

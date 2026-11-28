@@ -199,6 +199,13 @@ function stockConfirmReply(r) {
     te.push(`పెట్టుబడి ${rupees(total)}.`);
     en.push(`Investment ₹${total}${first.sell ? `, profit if all sold ₹${Math.round((first.sell - first.cost) * first.qty)}` : ''}.`);
   }
+  // Said only part of it? The rest can be added now ("95 కి అమ్ముతాను", "expiry డిసెంబర్").
+  if (first && (!first.sell || !first.expiry)) {
+    const missingTe = [!first.sell && 'అమ్మే ధర', !first.expiry && 'expiry'].filter(Boolean).join(', ');
+    const missingEn = [!first.sell && 'selling price', !first.expiry && 'expiry'].filter(Boolean).join(' or ');
+    te.push(`${missingTe} కూడా ఇప్పుడు చెప్పవచ్చు.`);
+    en.push(`You can add the ${missingEn} now.`);
+  }
   te.push('సరేనా?');
   en.push('Say "sare" to add it to stock.');
   return { te: te.join(' '), en: en.join(' ') };

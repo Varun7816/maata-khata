@@ -101,6 +101,7 @@ small { display: block; font-size: .75rem; color: var(--muted); font-weight: 400
 .slip-row { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--line); }
 .slip-row span { color: var(--muted); font-size: .9rem; }
 .slip-row b { font-weight: 600; text-align: right; }
+.slip-row b.todo { color: var(--muted); font-weight: 400; font-style: italic; }
 .slip-items { list-style: none; margin: 0; padding: 4px 0; border-bottom: 1px solid var(--line); }
 .slip-items:empty { display: none; }
 .slip-items li { display: flex; justify-content: space-between; padding: 5px 0; }

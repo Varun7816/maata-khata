@@ -253,3 +253,18 @@ test('half and quarter quantities: అర కిలో, పావు కిల�
   assert.deepEqual(q('Ramesh pavu kilo menthulu appu'), [['fenugreek', 0.25]]);
   assert.deepEqual(q('Ramesh rendu kilolu biyyam appu'), [['rice', 2]]);
 });
+
+test('after a pause, the selling price and expiry are added to the stock entry', () => {
+  const first = parse('10 ప్యాకెట్లు పనీర్, 80 కి కొన్నాను', ctx);
+  assert.equal(first.stock[0].cost, 80);
+  assert.equal(first.stock[0].sell, null);
+  const withSell = applyCorrection(first, '95 కి అమ్ముతాను', ctx);
+  assert.equal(withSell.kind, 'corrected');
+  assert.equal(withSell.result.stock[0].sell, 95);
+  assert.equal(withSell.result.stock[0].cost, 80);
+  const withExpiry = applyCorrection(withSell.result, 'expiry డిసెంబర్', ctx);
+  assert.equal(withExpiry.result.stock[0].expiry, '2026-12-31');
+  const bare = applyCorrection(first, '95', ctx); // a bare number fills the missing selling price
+  assert.equal(bare.result.stock[0].sell, 95);
+  assert.equal(applyCorrection(withExpiry.result, 'సరే', ctx).kind, 'confirm_yes');
+});

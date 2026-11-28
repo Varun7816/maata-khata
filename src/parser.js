@@ -76,7 +76,10 @@ const UNIT_NAMES = [
 ];
 const UNIT_CANON = new Map();
 for (const [te, list] of UNIT_NAMES) for (const u of list) UNIT_CANON.set(norm(u), te);
-const unitName = (tok) => UNIT_CANON.get(tok.n) || tok.raw;
+const UNIT_PREFIXES = [['kilo', 'కిలో'], ['kg', 'కిలో'], ['litr', 'లీటర్'], ['liter', 'లీటర్'], ['litar', 'లీటర్'], ['paket', 'ప్యాకెట్'], ['pyaket', 'ప్యాకెట్'], ['dajan', 'డజను'], ['dozen', 'డజను'], ['sanc', 'సంచి'], ['gram', 'గ్రాములు']];
+/** Any form of a unit: "ప్యాకెట్ల", "packets", "kilola", "litres" all count. */
+const isUnit = (tok) => Boolean(tok) && (QTY_UNITS.has(tok.n) || UNIT_PREFIXES.some(([p]) => tok.n.startsWith(p)));
+const unitName = (tok) => UNIT_CANON.get(tok.n) || (UNIT_PREFIXES.find(([p]) => tok.n.startsWith(p)) || [])[1] || tok.raw;
 
 // How the money came in: UPI apps or cash. Said as "UPI lo icchadu", "PhonePe chesadu", "cash icchadu".
 const UPI_WORDS = words('upi', 'యూపీఐ', 'phonepe', 'phone pe', 'ఫోన్‌పే', 'ఫోన్పే', 'gpay', 'googlepay', 'జీపే', 'paytm', 'పేటీఎం', 'online', 'ఆన్‌లైన్', 'ఆన్లైన్', 'scan', 'స్కాన్', 'qr', 'bhim');
@@ -155,7 +158,7 @@ function findAmountAndItems(tokens) {
     if (!item) continue;
     const entry = { name: item.name, en: item.en, qty: null, unit: '', price: null };
     const before = tokens[i - 1];
-    if (before && QTY_UNITS.has(before.n)) {
+    if (before && isUnit(before)) {
       const q = numEndingAt(i - 1);
       if (q) { entry.qty = q.value; entry.unit = unitName(before); usedNum.add(q); }
     } else {
@@ -169,7 +172,7 @@ function findAmountAndItems(tokens) {
     const after = numAt.get(i + 1);
     if (after && !usedNum.has(after)) {
       const next = tokens[after.end];
-      const isQtyOfNext = next && (QTY_UNITS.has(next.n) || (itemFor(next) && after.value <= 12));
+      const isQtyOfNext = next && (isUnit(next) || (itemFor(next) && after.value <= 12));
       const isTotal = next && CURRENCY.has(next.n);
       if (!isQtyOfNext && !isTotal) { entry.price = after.value; usedNum.add(after); }
     }
@@ -185,7 +188,7 @@ function findAmountAndItems(tokens) {
     if ((next && CURRENCY.has(next.n)) || (prev && (prev.raw === '₹' || prev.n === 'rs'))) {
       amount = num.value;
       amountSure = true;
-    } else if (next && QTY_UNITS.has(next.n)) {
+    } else if (next && isUnit(next)) {
       // Quantity of something not in our item list: keep it with the word after the unit.
       const itemTok = tokens[num.end + 1];
       const name = itemTok && !CURRENCY.has(itemTok.n) && !findNumbers([itemTok]).length ? itemTok.raw : '';
@@ -205,11 +208,14 @@ function findAmountAndItems(tokens) {
   return { amount, amountSure, items };
 }
 
-/** Remove Telugu case endings from a spoken name: "రమేష్‌కి" -> "రమేష్", "Rameshki" -> "Ramesh". */
+/**
+ * Remove Telugu case endings from a spoken name: "రమేష్‌కి" -> "రమేష్", "Rameshki" -> "Ramesh".
+ * "-ని"/"-ni" is left alone: too many names end that way (Phani, Rani, Mani, సోని).
+ */
 function cleanName(raw) {
   let name = raw.replace(/‌/g, '');
-  name = name.replace(/(గారికి|గారు|గారి|కి|కు|ని|తో|ది)$/u, (m) => (Array.from(name).length - m.length >= 2 ? '' : m));
-  name = name.replace(/(garu|gaariki|ki|ku|ne|ni|tho)$/i, (m) => (name.length - m.length >= 3 ? '' : m));
+  name = name.replace(/(గారికి|గారు|గారి|కి|కు|తో)$/u, (m) => (Array.from(name).length - m.length >= 2 ? '' : m));
+  name = name.replace(/(garu|gaariki|ki|ku|tho)$/i, (m) => (name.length - m.length >= 3 ? '' : m));
   return name;
 }
 
@@ -240,7 +246,7 @@ function matchCustomers(tokens, customers) {
 function guessNewName(tokens, usedIdx) {
   for (let i = 0; i < tokens.length; i++) {
     const t = tokens[i];
-    if (usedIdx.has(i) || NAME_STOP.has(t.n) || CURRENCY.has(t.n) || QTY_UNITS.has(t.n) || itemFor(t)) continue;
+    if (usedIdx.has(i) || NAME_STOP.has(t.n) || CURRENCY.has(t.n) || isUnit(t) || itemFor(t)) continue;
     if (CREDIT_WORDS.has(t.n) || QUESTION_WORDS.has(t.n) || TODAY_WORDS.has(t.n)) continue;
     if (startsWithAny(t.n, [...TOOK_STEMS, ...PAID_STEMS, ...WILL_PAY_STEMS])) continue;
     if (/^\d/.test(t.n) || t.n.length < 2) continue;
@@ -367,7 +373,7 @@ function parseStockIn(tokens, text, now) {
   const qtyStarts = new Set();
   findNumbers(free).forEach((n) => {
     const next = free[n.end];
-    if (next && (QTY_UNITS.has(next.n) || (itemFor(next) && n.value <= 500))) qtyStarts.add(n.start);
+    if (next && (isUnit(next) || (itemFor(next) && n.value <= 500))) qtyStarts.add(n.start);
   });
   // Quantity said before an item ("50 biyyam bags") or before a unit belongs to the item.
   for (const item of stocked) {
@@ -377,7 +383,7 @@ function parseStockIn(tokens, text, now) {
     }
   }
   let cost = null; let sell = null; let costIsTotal = false;
-  const prices = findNumbers(free).filter((n) => !qtyStarts.has(n.start) && !stocked.some((it) => it.qty === n.value && free[n.end] && (QTY_UNITS.has(free[n.end].n) || itemFor(free[n.end]))));
+  const prices = findNumbers(free).filter((n) => !qtyStarts.has(n.start) && !stocked.some((it) => it.qty === n.value && free[n.end] && (isUnit(free[n.end]) || itemFor(free[n.end]))));
   const unassigned = [];
   for (const n of prices) {
     const b = nearest(free, n, BUY_STEMS);
@@ -485,7 +491,11 @@ function parse(text, ctx = {}) {
 
   if (paid && !took && !willPay) result.intent = 'payment';
   else if (paid && took && !willPay && !creditWord) result.intent = 'cash_sale';
-  else if (took || willPay || creditWord) result.intent = 'credit';
+  else if (took || willPay || creditWord) {
+    result.intent = 'credit';
+    // "konnadu"/"teeskunnadu" alone doesn't say whether they paid: ask, don't assume appu.
+    if (!willPay && !creditWord) result.askPayType = true;
+  }
   else if (amount !== null && (result.customer || result.customerOptions.length)) result.intent = 'credit';
 
   // "rendu kilolu biyyam ammanu, 80 rupayalu": a cash sale to a walk-in customer, no name needed.
@@ -503,6 +513,7 @@ function parse(text, ctx = {}) {
 
   if (result.intent === 'unknown') result.missing.push('intent');
   if (result.amount === null) result.missing.push('amount');
+  if (result.askPayType && !result.walkIn) result.missing.push('paytype');
   if (!result.walkIn && !result.customer && !result.customerOptions.length && !result.newCustomerName) result.missing.push('customer');
 
   // Confidence: how much of the sentence we could pin down for certain.
@@ -533,6 +544,16 @@ function applyCorrection(pending, text, ctx = {}) {
   if (fresh.intent === 'confirm_yes' || fresh.intent === 'confirm_no') return { kind: fresh.intent };
   const updated = { ...pending };
   let changed = false;
+  // Answer to "appu, or did they pay?": appu -> credit; cash/UPI -> a paid sale.
+  if (pending.askPayType) {
+    if (fresh.intent === 'credit' && !fresh.askPayType) {
+      Object.assign(updated, { intent: 'credit', askPayType: false });
+      changed = true;
+    } else if (fresh.intent === 'payment' || fresh.intent === 'cash_sale' || tokens.some((t) => t.raw === 'నగదు' || t.n === 'nagadu' || t.n === 'cash')) {
+      Object.assign(updated, { intent: 'cash_sale', askPayType: false, method: fresh.method || 'cash', dueDate: null, dueLabel: null });
+      changed = true;
+    }
+  }
   // Repeating the new name ("Rajesh") after we asked "Ramesh or new Rajesh?" means the new one.
   if (pending.possibleNewName && fresh.possibleNewName && nameKey(fresh.possibleNewName) === nameKey(pending.possibleNewName)) {
     Object.assign(updated, { customer: null, customerOptions: [], possibleNewName: null, newCustomerName: pending.possibleNewName });
@@ -551,8 +572,14 @@ function applyCorrection(pending, text, ctx = {}) {
     changed = true;
   }
   if (!changed) return { kind: 'new', result: fresh };
+  if (changed && updated.askPayType === false) {
+    // the pay-type question is answered: don't let the generic rules below undo it
+  } else if (updated.askPayType && fresh.amount !== null && fresh.intent !== 'unknown') {
+    updated.askPayType = Boolean(fresh.askPayType);
+  }
   updated.missing = [];
   if (updated.intent === 'unknown') updated.missing.push('intent');
+  if (updated.askPayType) updated.missing.push('paytype');
   if (updated.amount === null) updated.missing.push('amount');
   if (!updated.customer && !updated.newCustomerName && !(updated.customerOptions || []).length) updated.missing.push('customer');
   return { kind: 'corrected', result: updated };

@@ -80,14 +80,15 @@
   }
 
   // ---------- Showing results ----------
-  function showReply(reply, options = [], newName = null) {
+  function showReply(reply, options = [], newName = null, choices = []) {
     $('replyBox').classList.toggle('hidden', !reply);
     if (!reply) return;
     $('replyTe').textContent = reply.te;
     $('replyEn').textContent = reply.en;
     // Buttons for each existing customer it could be, plus "new customer" when the name was only close.
     $('options').innerHTML = options.map((c) => `<button type="button" data-name="${esc(c.name)}">${esc(c.name)}</button>`).join('')
-      + (newName ? `<button type="button" class="new" data-name="కొత్త ${esc(newName)}">+ కొత్త: ${esc(newName)}</button>` : '');
+      + (newName ? `<button type="button" class="new" data-name="కొత్త ${esc(newName)}">+ కొత్త: ${esc(newName)}</button>` : '')
+      + choices.map((c) => `<button type="button" data-name="${esc(c)}">${esc(c)}</button>`).join('');
   }
 
   function showConfirm(r, unusual) {
@@ -219,7 +220,7 @@
         }
         state.failures += 1;
         showConfirm(null);
-        showReply(resp.reply, (r && r.customerOptions) || [], r && r.possibleNewName);
+        showReply(resp.reply, (r && r.customerOptions) || [], r && r.possibleNewName, resp.choices || []);
         chime(false);
         break;
       case 'saved':

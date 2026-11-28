@@ -175,7 +175,11 @@ function decide(result) {
   }
   const choosing = !result.customer && (result.customerOptions || []).length > 0;
   if (result.missing.length || choosing) {
-    return { state: 'needs_info', result, reply: replies.clarifyReply(result) };
+    const reply = replies.clarifyReply(result);
+    // One-tap answers for the credit-or-paid question.
+    const onlyPayType = !choosing && result.missing.length === 1 && result.missing[0] === 'paytype';
+    const choices = onlyPayType ? ['అప్పు', 'నగదు ఇచ్చాడు', 'UPI లో ఇచ్చాడు'] : [];
+    return { state: 'needs_info', result, reply, choices };
   }
   let unusualAmount = false;
   if (result.customer && result.intent === 'credit') {

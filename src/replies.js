@@ -52,6 +52,10 @@ function confirmReply(r, { unusualAmount = false } = {}) {
     lines.push(`${name} ${rupees(r.amount)} సరుకు, డబ్బు ఇచ్చేశారు.`);
     en.push(`Cash sale of ₹${r.amount} to ${nm} (no credit).`);
   }
+  if (r.pricedFromStock && r.pricedFromStock.length) {
+    lines.push(`స్టాక్ ధరతో: ${r.pricedFromStock.map((x) => `${x.qty} × ${x.sell}`).join(', ')}.`);
+    en.push(`Priced from stock: ${r.pricedFromStock.map((x) => `${x.qty} ${x.en || x.name} × ₹${x.sell}`).join(', ')}.`);
+  }
   if (!r.customer && r.newCustomerName) {
     lines.push(`${name} కొత్త కస్టమర్.`);
     en.push(`${nm} is a new customer.`);

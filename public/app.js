@@ -144,12 +144,16 @@
       stamp.classList.add('thump');
       $('savedLine').innerHTML = resp.products.map((p) => `<b>${esc(p.name)}</b> ఇప్పుడు ${p.qty} ${esc(p.unit || '')}<small>${esc(p.en || '')} in stock</small>`).join('');
       $('receiptLink').classList.add('hidden');
+      $('undoLast').dataset.undo = '';
+      $('undoLast').dataset.undoStock = resp.stockIns.map((x) => x.id).join(',');
       card.classList.remove('hidden');
       return;
     }
     const items = (resp.entry.items || []).filter((i) => i.name).map(itemText).join(', ');
     const note = resp.stockNote ? `<small class="warn">${esc(resp.stockNote.te)}</small>` : '';
     $('savedLine').innerHTML = `<b>${esc(resp.customer.name)}</b> ${rupee(resp.entry.amount)}${items ? `<br><small>${esc(items)}</small>` : ''}${resp.customer.walkIn ? '' : `<small>మొత్తం బాకీ ${rupee(Math.max(resp.balance, 0))}</small>`}${note}`;
+    $('undoLast').dataset.undo = resp.entry.id;
+    $('undoLast').dataset.undoStock = '';
     $('receiptLink').href = resp.receipt ? resp.receipt.whatsapp : '#';
     $('receiptLink').classList.toggle('hidden', !resp.receipt);
     card.classList.remove('hidden');
@@ -177,7 +181,7 @@
   }
 
   /** One row: who, what, when, how much, plus proof (play the recording) and undo. */
-  function entryRow(e, { withName = true } = {}) {
+  function entryRow(e, { withName = true, removable = false } = {}) {
     // Red = అప్పు given; green = money received (జమ or a cash sale), with Cash/UPI underneath.
     const method = e.intent === 'credit' ? '<span class="pill appu">అప్పు</span>' : `<span class="pill ${e.method === 'upi' ? 'upi' : 'cash'}">${e.method === 'upi' ? 'UPI' : 'Cash'}</span>`;
     const items = (e.items || []).filter((i) => i.name).map(itemText).join(', ');
@@ -188,7 +192,7 @@
     const time = `${d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}, ${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`;
     const heard = e.raw && !['seed', '(typed)'].includes(e.raw) ? `<div class="meta heardq">“${esc(e.raw)}”</div>` : '';
     const play = e.audio ? `<button type="button" class="play" data-play="${e.id}">▶ వినండి</button>` : '';
-    const undo = withName ? `<button type="button" data-undo="${e.id}">తీసివేయి</button>` : '';
+    const undo = removable ? `<button type="button" data-undo="${e.id}">తీసివేయి</button>` : '';
     return `<li>${av}<div class="main"><div class="who">${esc(name)}</div>${items ? `<div class="sub">${esc(items)}</div>` : ''}<div class="meta">${time}${walk ? ', నగదు అమ్మకం' : ''}</div>${heard}</div>
       <div class="end"><div class="amt ${e.intent}">${rupee(e.amount)}</div>${method}<div class="tools">${play}${undo}</div></div></li>`;
   }
@@ -460,10 +464,19 @@
       playing.play().catch(() => showReply({ te: 'రికార్డింగ్ ప్లే కాలేదు.', en: 'Could not play this recording.' }));
       return;
     }
-    const undo = e.target.closest('[data-undo]');
+    const undo = e.target.closest('[data-undo], [data-undo-stock]');
     if (!undo) return;
     if (!confirm('ఈ నమోదు తీసివేయాలా? / Remove this entry?')) return;
-    await api(`/api/entries/${undo.dataset.undo}`, { method: 'DELETE' });
+    if (undo.dataset.undo) await api(`/api/entries/${undo.dataset.undo}`, { method: 'DELETE' });
+    for (const id of (undo.dataset.undoStock || '').split(',').filter(Boolean)) {
+      await api(`/api/stock/${id}`, { method: 'DELETE' });
+    }
+    if (undo.id === 'undoLast') {
+      showSaved(null);
+      showReply({ te: 'తీసివేశాను. మళ్ళీ చెప్పండి.', en: 'Removed. Say it again.' });
+    } else if ($('customerDialog').open && openCustomer) {
+      openCustomerPage(openCustomer.id); // refresh the customer page in place
+    }
     refresh();
   });
 
@@ -504,8 +517,8 @@
     $('dBalance').textContent = d.balance > 0 ? `బాకీ ${rupee(d.balance)}` : 'ఏమీ బాకీ లేదు';
     $('dPhone').value = d.customer.phone || '';
     $('dStatement').href = d.statement.whatsapp;
-    $('dEntries').innerHTML = d.entries.map((x) => entryRow(x, { withName: false })).join('') || '<li><span class="empty">ఇంకా నమోదులు లేవు</span></li>';
-    $('customerDialog').showModal();
+    $('dEntries').innerHTML = d.entries.map((x) => entryRow(x, { withName: false, removable: true })).join('') || '<li><span class="empty">ఇంకా నమోదులు లేవు</span></li>';
+    if (!$('customerDialog').open) $('customerDialog').showModal();
   }
   $('customers').addEventListener('click', (e) => { const li = e.target.closest('[data-cid]'); if (li) openCustomerPage(li.dataset.cid); });
   $('customers').addEventListener('keydown', (e) => { const li = e.target.closest('[data-cid]'); if (li && e.key === 'Enter') openCustomerPage(li.dataset.cid); });

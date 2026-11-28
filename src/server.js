@@ -150,8 +150,25 @@ async function respond(text, pendingIn) {
   return decide(result);
 }
 
+/**
+ * No price said ("32 gudlu teeskunnadu")? Use the selling price from stock:
+ * 32 eggs x Rs 6.5 = Rs 208. Only when every item has a quantity and a known price.
+ */
+function priceFromStock(result) {
+  if (!['credit', 'cash_sale'].includes(result.intent) || result.amount !== null) return;
+  const items = (result.items || []).filter((i) => i.name);
+  if (!items.length || items.some((i) => !i.qty)) return;
+  const priced = items.map((i) => ({ i, p: store.product(i) }));
+  if (priced.some(({ p }) => !p || !p.sell)) return;
+  for (const { i, p } of priced) i.price = Math.round(i.qty * p.sell * 100) / 100;
+  result.amount = Math.round(items.reduce((s, i) => s + i.price, 0));
+  result.pricedFromStock = priced.map(({ i, p }) => ({ name: i.name, en: i.en, qty: i.qty, sell: p.sell }));
+  result.missing = result.missing.filter((m) => m !== 'amount');
+}
+
 function decide(result) {
   if (result.intent === 'query') return answerQuery(result);
+  priceFromStock(result);
   if (result.intent === 'stock_in') {
     if (result.missing.length) return { state: 'needs_info', result, reply: replies.clarifyReply(result) };
     return { state: 'confirm', result, reply: replies.stockConfirmReply(result) };

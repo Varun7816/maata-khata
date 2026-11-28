@@ -136,7 +136,7 @@
     if (!resp) { card.classList.add('hidden'); return; }
     const stamp = $('stamp');
     const kind = resp.kind === 'stock' ? 'stock' : resp.entry.intent;
-    stamp.textContent = { stock: 'స్టాక్', payment: 'జమ', cash_sale: 'నగదు' }[kind] || 'అప్పు';
+    stamp.textContent = { stock: 'స్టాక్', payment: 'జమ', cash_sale: 'అమ్మకం' }[kind] || 'అప్పు';
     stamp.className = `stamp ${kind === 'stock' || kind === 'cash_sale' ? 'payment' : kind}`;
     void stamp.offsetWidth; // restart the animation
     stamp.classList.add('thump');

@@ -124,3 +124,24 @@ test('stock questions', () => {
   assert.equal(parse('emi ayipoyayi', ctx).query, 'stock_out');
   assert.equal(parse('ekkuva ammudupoyevi evi', ctx).query, 'top_items');
 });
+
+test('a new name that only sounds close to a customer is asked about, not assumed', () => {
+  const r = parse('Rajesh 120 rupayalu appu', ctx);
+  assert.equal(r.customer, null);
+  assert.deepEqual(r.customerOptions.map((c) => c.name), ['రమేష్']);
+  assert.equal(r.possibleNewName, 'Rajesh');
+  assert.equal(applyCorrection(r, 'Rajesh', ctx).result.newCustomerName, 'Rajesh');
+  assert.equal(applyCorrection(r, 'కొత్త కస్టమర్', ctx).result.newCustomerName, 'Rajesh');
+  assert.equal(applyCorrection(r, 'రమేష్', ctx).result.customer.name, 'రమేష్');
+});
+
+test('spelling and honorific variations still match the customer directly', () => {
+  for (const s of ['Rameshu garu 120 appu', 'రమేష్ 120 అప్పు', 'Ramesh garu 120 appu']) {
+    assert.equal(parse(s, ctx).customer.name, 'రమేష్', s);
+  }
+});
+
+test('saying just a new name switches the entry to a new customer', () => {
+  const r = parse('Ramesh 120 rupayalu appu', ctx);
+  assert.equal(applyCorrection(r, 'Ravi', ctx).result.newCustomerName, 'Ravi');
+});

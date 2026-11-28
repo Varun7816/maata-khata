@@ -88,7 +88,7 @@ const YES_WORDS = words('sare', 'సరే', 'avunu', 'అవును', 'ok', '
 const NO_WORDS = words('kaadu', 'కాదు', 'vaddu', 'వద్దు', 'no', 'cancel', 'tappu', 'తప్పు', 'wrong', 'nahi', 'kadu');
 const NAME_STOP = words('garu', 'గారు', 'ki', 'ku', 'ne', 'ni', 'lo', 'ఒక', 'oka', 'mariyu', 'and', 'inka', 'కి', 'కు',
   'upi', 'cash', 'క్యాష్', 'phonepe', 'gpay', 'paytm', 'nundi', 'నుంచి', 'tho', 'ga', 'aa', 'ee', 'ఈ', 'ఆ',
-  'repu', 'రేపు', 'ellundi', 'ఎల్లుండి', 'malli', 'మళ్ళీ', 'amount', 'naaku', 'naa', 'customer', 'kottha', 'కొత్త', 'mottam', 'మొత్తం', 'total', 'motham');
+  'repu', 'రేపు', 'ellundi', 'ఎల్లుండి', 'malli', 'మళ్ళీ', 'amount', 'naaku', 'naa', 'customer', 'కస్టమర్', 'kastamar', 'kottha', 'కొత్త', 'new', 'mottam', 'మొత్తం', 'total', 'motham');
 
 // Verb stems, matched on the start of the normalised token.
 const TOOK_STEMS = ['tisuk', 'tisk', 'tesk', 'tiska', 'konadu', 'konaru', 'koni', 'konindi', 'ttook', 'took', 'bought', 'liya', 'tisindi'];
@@ -211,14 +211,17 @@ function matchCustomers(tokens, customers) {
   const matches = new Map();
   for (let i = 0; i < tokens.length; i++) {
     const one = nameKey(cleanName(tokens[i].raw));
-    const two = tokens[i + 1] ? `${one} ${nameKey(cleanName(tokens[i + 1].raw))}` : null;
+    const second = tokens[i + 1] ? nameKey(cleanName(tokens[i + 1].raw)) : '';
+    const two = second ? `${one} ${second}` : null; // "garu" etc. reduce to nothing
     if (!one || one.length < 2) continue;
     for (const c of customers) {
       const key = c.key || nameKey(c.name);
       const firstName = key.split(' ')[0];
-      if (two && similarNames(two, key)) matches.set(c.id, { customer: c, score: 3, index: i });
-      else if (similarNames(one, key)) matches.set(c.id, { customer: c, score: 2, index: i });
-      else if (similarNames(one, firstName) && !matches.has(c.id)) matches.set(c.id, { customer: c, score: 1, index: i });
+      // exact: the spoken name reduces to the same key ("Rameshu garu", "రమేష్", "Ramesh").
+      // Otherwise it is only close ("Rajesh" vs Ramesh) and we must ask, not assume.
+      if (two && similarNames(two, key)) matches.set(c.id, { customer: c, score: 3, index: i, exact: two === key });
+      else if (similarNames(one, key)) matches.set(c.id, { customer: c, score: 2, index: i, exact: one === key });
+      else if (similarNames(one, firstName) && !matches.has(c.id)) matches.set(c.id, { customer: c, score: 1, index: i, exact: one === firstName });
     }
   }
   const list = [...matches.values()].sort((a, b) => b.score - a.score);
@@ -458,6 +461,13 @@ function parse(text, ctx = {}) {
     return result;
   }
 
+  // A close-but-not-exact name might be a new person: ask instead of guessing.
+  if (matches.length === 1 && !matches[0].exact) {
+    result.customer = null;
+    result.customerOptions = [matches[0].customer];
+    result.possibleNewName = cleanName(tokens[matches[0].index].raw);
+  }
+
   const ns = tokens.map((t) => t.n);
   const took = ns.some((n) => startsWithAny(n, TOOK_STEMS));
   const paid = ns.some((n) => startsWithAny(n, PAID_STEMS)) || has(tokens, RECEIVED_WORDS);
@@ -502,12 +512,31 @@ function parse(text, ctx = {}) {
  */
 function applyCorrection(pending, text, ctx = {}) {
   const fresh = parse(text, ctx);
+  const tokens = tokenize(text);
+  const saysNew = tokens.some((t) => ['kotha', 'kota', 'new'].includes(t.n) || t.raw === 'కొత్త');
+  // "కొత్త Rajesh" / "new customer": this is a new person, not the similar-sounding one.
+  if (saysNew) {
+    const isNewWord = (t) => ['kotha', 'kota', 'new'].includes(t.n) || t.raw === 'కొత్త';
+    const name = guessNewName(tokens.filter((t) => !isNewWord(t)), new Set()) || pending.possibleNewName;
+    if (name) {
+      return { kind: 'corrected', result: { ...pending, customer: null, customerOptions: [], possibleNewName: null, newCustomerName: name, missing: pending.amount === null ? ['amount'] : [] } };
+    }
+  }
   if (fresh.intent === 'confirm_yes' || fresh.intent === 'confirm_no') return { kind: fresh.intent };
   const updated = { ...pending };
   let changed = false;
+  // Repeating the new name ("Rajesh") after we asked "Ramesh or new Rajesh?" means the new one.
+  if (pending.possibleNewName && fresh.possibleNewName && nameKey(fresh.possibleNewName) === nameKey(pending.possibleNewName)) {
+    Object.assign(updated, { customer: null, customerOptions: [], possibleNewName: null, newCustomerName: pending.possibleNewName });
+    changed = true;
+  } else if (!fresh.customer && !fresh.customerOptions.length && fresh.newCustomerName && fresh.amount === null) {
+    // Just a name that isn't in the list: switch to that new customer.
+    Object.assign(updated, { customer: null, customerOptions: [], possibleNewName: null, newCustomerName: fresh.newCustomerName });
+    changed = true;
+  }
   if (fresh.amount !== null) { updated.amount = fresh.amount; changed = true; }
-  if (fresh.customer) { updated.customer = fresh.customer; updated.newCustomerName = null; updated.customerOptions = []; changed = true; }
-  else if (fresh.customerOptions.length) { updated.customerOptions = fresh.customerOptions; changed = true; }
+  if (fresh.customer) { Object.assign(updated, { customer: fresh.customer, newCustomerName: null, customerOptions: [], possibleNewName: null }); changed = true; }
+  else if (fresh.customerOptions.length && !changed) { updated.customerOptions = fresh.customerOptions; updated.possibleNewName = fresh.possibleNewName || null; changed = true; }
   const intentKnownNow = !['unknown', 'query'].includes(fresh.intent);
   if (intentKnownNow && fresh.intent !== pending.intent && (fresh.amount !== null || fresh.customer || pending.intent === 'unknown')) {
     updated.intent = fresh.intent;

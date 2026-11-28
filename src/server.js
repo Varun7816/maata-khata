@@ -128,7 +128,7 @@ async function respond(text, pendingIn) {
     const fix = applyCorrection(pending, text, { customers: store.customers() });
     if (fix.kind === 'confirm_yes') {
       if (pending.missing && pending.missing.length) return { state: 'needs_info', result: pending, reply: replies.clarifyReply(pending) };
-      if ((pending.customerOptions || []).length > 1 && !pending.customer) {
+      if ((pending.customerOptions || []).length > 0 && !pending.customer) {
         return { state: 'needs_info', result: pending, reply: replies.clarifyReply(pending) };
       }
       const saved = saveEntry(pending);
@@ -155,7 +155,8 @@ function decide(result) {
     if (result.missing.length) return { state: 'needs_info', result, reply: replies.clarifyReply(result) };
     return { state: 'confirm', result, reply: replies.stockConfirmReply(result) };
   }
-  if (result.missing.length || (result.customerOptions || []).length > 1) {
+  const choosing = !result.customer && (result.customerOptions || []).length > 0;
+  if (result.missing.length || choosing) {
     return { state: 'needs_info', result, reply: replies.clarifyReply(result) };
   }
   let unusualAmount = false;

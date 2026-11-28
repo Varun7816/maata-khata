@@ -93,6 +93,7 @@ small { display: block; font-size: .75rem; color: var(--muted); font-weight: 400
 .reply .te { font-size: 1.1rem; font-weight: 600; margin: 0; }
 .reply .en { font-size: .8rem; opacity: .72; margin: 4px 0 0; }
 .options { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.options button.new { background: var(--accent); }
 .options button { border: 0; background: #fff; color: var(--text); border-radius: 999px; padding: 8px 16px; font-weight: 600; cursor: pointer; }
 
 /* Confirmation sheet */

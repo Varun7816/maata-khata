@@ -3,13 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#8e1d1d">
+  <meta name="theme-color" content="#7a1a1a">
   <title>మాట ఖాతా – Maata Khata</title>
   <link rel="manifest" href="manifest.json">
   <link rel="preload" href="fonts/ramabhadra-telugu-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <div class="app">
   <header class="cover">
     <div class="cover-text">
       <h1 class="brand">మాట ఖాతా</h1>
@@ -21,15 +22,9 @@
   <main class="page">
     <!-- HOME -->
     <section class="view active" id="view-home" aria-label="హోమ్">
-      <div class="day-line">
-        <div class="day-fig credit">
-          <span class="lbl">ఈరోజు అప్పు <small>credit today</small></span>
-          <b id="tCredit">₹0</b>
-        </div>
-        <div class="day-fig paid">
-          <span class="lbl">ఈరోజు జమ <small>received today</small></span>
-          <b id="tReceived">₹0</b>
-        </div>
+      <div class="summary two">
+        <div class="stat credit"><span>ఈరోజు అప్పు</span><b id="tCredit">₹0</b><small>credit given today</small></div>
+        <div class="stat paid"><span>ఈరోజు జమ</span><b id="tReceived">₹0</b><small>received today</small></div>
       </div>
 
       <div class="talk" aria-live="polite">
@@ -84,23 +79,23 @@
         </div>
       </div>
 
-      <h2 class="ledger-head">ఖాతా పుస్తకం <small>latest entries</small></h2>
-      <ol class="ledger" id="recent"></ol>
+      <h2 class="section-title">ఇటీవలి నమోదులు <small>recent entries</small></h2>
+      <ol class="list" id="recent"></ol>
     </section>
 
     <!-- CUSTOMERS -->
     <section class="view" id="view-customers" aria-label="కస్టమర్లు">
-      <input class="search" id="search" placeholder="పేరు వెతకండి / search name">
-      <ol class="ledger people" id="customers"></ol>
+      <div class="summary search-card"><input class="search" id="search" placeholder="పేరు వెతకండి / search by name" aria-label="Search customers"></div>
+      <ol class="list tappable" id="customers"></ol>
       <a class="export" href="/api/export.csv">మొత్తం ఖాతా CSV గా డౌన్‌లోడ్ చేయండి</a>
     </section>
 
     <!-- STOCK -->
     <section class="view" id="view-stock" aria-label="సరుకు">
-      <div class="money">
-        <div><span>పెట్టుబడి</span><b id="sInvested">₹0</b><small>invested in stock</small></div>
-        <div><span>అమ్మితే</span><b id="sWorth">₹0</b><small>if all sold</small></div>
-        <div class="gain"><span>లాభం</span><b id="sProfit">₹0</b><small>expected profit</small></div>
+      <div class="summary three">
+        <div class="stat"><span>పెట్టుబడి</span><b id="sInvested">₹0</b><small>invested</small></div>
+        <div class="stat"><span>అమ్మితే</span><b id="sWorth">₹0</b><small>if all sold</small></div>
+        <div class="stat paid"><span>లాభం</span><b id="sProfit">₹0</b><small>profit</small></div>
       </div>
 
       <button type="button" class="say-stock" data-mic-go>
@@ -110,17 +105,17 @@
 
       <div class="alerts" id="alerts"></div>
 
-      <h2 class="ledger-head">ఎక్కువ అమ్ముడయ్యేవి <small>top 10, last 30 days</small></h2>
+      <h2 class="section-title">ఎక్కువ అమ్ముడయ్యేవి <small>top 10, last 30 days</small></h2>
       <ol class="ranks" id="topSellers"></ol>
 
-      <h2 class="ledger-head">మొత్తం సరుకు <small>all stock</small></h2>
-      <ol class="ledger stock-list" id="stockList"></ol>
+      <h2 class="section-title">మొత్తం సరుకు <small>all stock</small></h2>
+      <ol class="list" id="stockList"></ol>
     </section>
 
     <!-- REMINDERS -->
     <section class="view" id="view-reminders" aria-label="రిమైండర్లు">
-      <p class="note">గడువు దాటిన బాకీలు. మీరు నొక్కే వరకు ఏదీ పంపబడదు.<small>Overdue credit. Nothing is sent until you tap.</small></p>
-      <ol class="ledger" id="reminders"></ol>
+      <div class="summary note"><b>గడువు దాటిన బాకీలు</b><small>Overdue credit. WhatsApp opens with a polite message, and nothing is sent until you tap send.</small></div>
+      <ol class="list" id="reminders"></ol>
     </section>
   </main>
 
@@ -132,7 +127,7 @@
       </div>
       <label class="phone">ఫోన్ నంబర్ <small>phone, for WhatsApp</small><input id="dPhone" inputmode="tel" placeholder="98xxxxxxxx"></label>
       <a class="btn-wa" id="dStatement" target="_blank" rel="noopener">పూర్తి ఖాతా WhatsApp లో పంపండి<small>Send full statement</small></a>
-      <ol class="ledger compact" id="dEntries"></ol>
+      <ol class="list" id="dEntries"></ol>
       <button class="btn-close" value="close">మూసివేయి</button>
     </form>
   </dialog>
@@ -144,6 +139,7 @@
     <button data-view="reminders"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22Zm7-6V11a7 7 0 0 0-6-6.93V3h-2v1.07A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2Zm-2 1H7v-6a5 5 0 0 1 10 0v6Z"/></svg>రిమైండర్లు<i id="remCount" class="hidden"></i></button>
   </nav>
 
+  </div>
   <script src="app.js"></script>
 </body>
 </html>

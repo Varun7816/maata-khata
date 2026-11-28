@@ -49,8 +49,8 @@ function mergeLLM(rules, llm) {
   return merged;
 }
 
-async function understandText(text) {
-  const rules = parse(text, { customers: store.customers() });
+async function understandText(text, hint) {
+  const rules = parse(text, { customers: store.customers(), forceStock: hint === 'stock' });
   const needsHelp = rules.confidence < LLM_THRESHOLD && !['confirm_yes', 'confirm_no', 'query'].includes(rules.intent);
   if (needsHelp && sarvam.enabled() && rules.transcript) {
     try {
@@ -122,7 +122,7 @@ function receiptFor(entry, customer, balance) {
 }
 
 /** Decide what to say and what state the conversation is in. */
-async function respond(text, pendingIn) {
+async function respond(text, pendingIn, hint = null) {
   const pending = refreshPending(pendingIn);
 
   if (pending) {
@@ -143,7 +143,7 @@ async function respond(text, pendingIn) {
     // Anything else is a fresh sentence: fall through and treat it as new.
   }
 
-  const result = await understandText(text);
+  const result = await understandText(text, hint);
   if (result.intent === 'confirm_yes' || result.intent === 'confirm_no') {
     return { state: 'idle', result, reply: { te: 'ఏమీ సేవ్ చేయడానికి లేదు. చెప్పండి.', en: 'Nothing waiting to save. Go ahead and speak.' } };
   }
@@ -235,7 +235,7 @@ app.get('/api/health', (req, res) => {
 // Text in (from browser speech recognition or the type-instead box).
 app.post('/api/understand', wrap(async (req, res) => {
   const text = String((req.body && req.body.text) || '').slice(0, 500);
-  res.json(await respond(text, req.body && req.body.pending));
+  res.json(await respond(text, req.body && req.body.pending, req.body && req.body.hint));
 }));
 
 // Audio in (hold-to-talk recording), transcribed by Sarvam.
@@ -249,7 +249,7 @@ app.post('/api/voice', express.raw({ type: ['audio/*', 'application/octet-stream
   const transcript = await sarvam.transcribe(req.body, req.get('content-type') || 'audio/webm');
   log('heard:', transcript);
   if (!transcript) return res.json({ state: 'needs_info', transcript, result: pending, reply: replies.clarifyReply({ missing: ['speech'] }) });
-  res.json({ transcript, ...(await respond(transcript, pending)) });
+  res.json({ transcript, ...(await respond(transcript, pending, req.get('x-hint') || null)) });
 }));
 
 app.post('/api/tts', wrap(async (req, res) => {

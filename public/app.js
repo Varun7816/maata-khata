@@ -8,6 +8,7 @@
     mode: 'type', // 'sarvam' (record audio for the server), 'browser' (Web Speech API) or 'type'
     customers: [],
     manualCustomer: null,
+    hint: null, // 'stock' while adding new stock from the Stock screen
     lastAudio: null, // most recent recording
     entryAudio: null, // recording of the sentence that created the pending entry
   };
@@ -280,6 +281,7 @@
         chime(false);
         break;
       case 'saved':
+        state.hint = null;
         state.pending = null;
         state.failures = 0;
         showConfirm(null);
@@ -289,6 +291,7 @@
         if (resp.entry) attachRecording(resp.entry.id).finally(refresh); else { state.entryAudio = null; refresh(); }
         break;
       case 'cancelled':
+        state.hint = null;
         showConfirm(null);
         showReply(resp.reply);
         break;
@@ -323,7 +326,7 @@
     setHeard(`“${text}”`);
     busy(true);
     try {
-      handle(await api('/api/understand', { method: 'POST', body: JSON.stringify({ text, pending: state.pending }) }));
+      handle(await api('/api/understand', { method: 'POST', body: JSON.stringify({ text, pending: state.pending, hint: state.hint }) }));
     } catch (err) {
       showReply({ te: 'సర్వర్ జవాబు ఇవ్వలేదు. మళ్ళీ ప్రయత్నించండి.', en: `The server did not answer: ${err.message}` });
     } finally { busy(false); }
@@ -395,7 +398,7 @@
     try {
       const res = await fetch('/api/voice', {
         method: 'POST',
-        headers: { 'Content-Type': blob.type, 'x-pending': encodeURIComponent(JSON.stringify(state.pending || null)) },
+        headers: { 'Content-Type': blob.type, 'x-pending': encodeURIComponent(JSON.stringify(state.pending || null)), ...(state.hint ? { 'x-hint': state.hint } : {}) },
         body: blob,
       });
       const json = await res.json();
@@ -506,6 +509,7 @@
   $('options').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) sendText(b.dataset.name); });
   $('typeForm').addEventListener('submit', (e) => {
     e.preventDefault();
+    if (!(state.pending && state.pending.intent === 'stock_in')) state.hint = null;
     const v = $('typeInput').value;
     $('typeInput').value = '';
     state.lastAudio = null; // typed: no recording to keep
@@ -646,12 +650,17 @@
     $('stockTypeInput').value = '';
     state.lastAudio = null;
     showView('home');
+    state.hint = 'stock';
+    state.pending = null;
     sendText(v);
   });
 
   // "Speak" buttons on other screens bring you to the conversation and start listening.
   document.querySelectorAll('[data-mic-go]').forEach((b) => b.addEventListener('click', (e) => {
     showView('home');
+    state.hint = 'stock';
+    state.pending = null;
+    showReply({ te: 'కొత్త సరుకు చెప్పండి: ఏది, ఎంత, ధర.', en: 'Say the new stock: what, how much, and the price.' });
     micDown(e);
   }));
 

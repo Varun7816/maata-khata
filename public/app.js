@@ -182,21 +182,77 @@
   }
 
   /** One row: who, what, when, how much, plus proof (play the recording) and undo. */
-  function entryRow(e, { withName = true, removable = false } = {}) {
+  let playing = null;
+  const entriesById = new Map(); // so a tapped row can open its details
+
+  /** One row: who, what, when, how much. Tap it for details, the recording, the receipt or to remove it. */
+  function entryRow(e, { withName = true } = {}) {
+    entriesById.set(String(e.id), e);
     // Red = అప్పు given; green = money received (జమ or a cash sale), with Cash/UPI underneath.
     const method = e.intent === 'credit' ? '<span class="pill appu">అప్పు</span>' : `<span class="pill ${e.method === 'upi' ? 'upi' : 'cash'}">${e.method === 'upi' ? 'UPI' : 'Cash'}</span>`;
     const items = (e.items || []).filter((i) => i.name).map(itemText).join(', ');
     const walk = e.customer && e.customer.walkIn;
     const name = withName && e.customer ? e.customer.name : TYPE_TE[e.intent];
     const av = withName && e.customer ? avatar(e.customer.name, walk ? 'walk' : '') : avatar(TYPE_TE[e.intent], 'walk');
-    const d = new Date(e.createdAt);
-    const time = `${d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}, ${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`;
     const heard = e.raw && !['seed', '(typed)'].includes(e.raw) ? `<div class="meta heardq">“${esc(e.raw)}”</div>` : '';
-    const play = e.audio ? `<button type="button" class="play" data-play="${e.id}">▶ వినండి</button>` : '';
-    const undo = removable ? `<button type="button" data-undo="${e.id}">తీసివేయి</button>` : '';
-    return `<li>${av}<div class="main"><div class="who">${esc(name)}</div>${items ? `<div class="sub">${esc(items)}</div>` : ''}<div class="meta">${time}${walk ? ', నగదు అమ్మకం' : ''}</div>${heard}</div>
-      <div class="end"><div class="amt ${e.intent}">${rupee(e.amount)}</div>${method}<div class="tools">${play}${undo}</div></div></li>`;
+    const rec = e.audio ? '<div class="meta rec">▶ రికార్డింగ్ ఉంది</div>' : '';
+    return `<li data-eid="${e.id}" tabindex="0" role="button">${av}<div class="main"><div class="who">${esc(name)}</div>${items ? `<div class="sub">${esc(items)}</div>` : ''}<div class="meta">${timeText(e.createdAt)}${walk ? ', నగదు అమ్మకం' : ''}</div>${heard}${rec}</div>
+      <div class="end"><div class="amt ${e.intent}">${rupee(e.amount)}</div>${method}</div><span class="chev" aria-hidden="true">›</span></li>`;
   }
+
+  function timeText(iso) {
+    const d = new Date(iso);
+    return `${d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}, ${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`;
+  }
+
+  // ---------- Entry details sheet ----------
+  let openEntry = null;
+  async function openEntrySheet(id) {
+    const e = entriesById.get(String(id));
+    if (!e) return;
+    openEntry = e;
+    const walk = e.customer && e.customer.walkIn;
+    $('eName').textContent = e.customer ? e.customer.name : TYPE_TE[e.intent];
+    $('eAmount').textContent = `${rupee(e.amount)}  ${TYPE_TE[e.intent]}${e.intent !== 'credit' ? ` (${e.method === 'upi' ? 'UPI' : 'Cash'})` : ''}`;
+    const items = (e.items || []).filter((i) => i.name);
+    const row = (k, v) => (v ? `<div class="slip-row"><span>${k}</span><b>${v}</b></div>` : '');
+    $('eDetails').innerHTML = (items.length ? `<ul class="slip-items">${items.map((i) => `<li><span>${esc(itemText(i))}</span><span>${i.price ? rupee(i.price) : ''}</span></li>`).join('')}</ul>` : '')
+      + row('ఎప్పుడు', timeText(e.createdAt))
+      + row('ఇవ్వవలసిన రోజు', e.dueDate ? fmtDate(e.dueDate) : '')
+      + row('విన్నది', e.raw && !['seed', '(typed)'].includes(e.raw) ? `“${esc(e.raw)}”` : '');
+    $('ePlay').classList.toggle('hidden', !e.audio);
+    $('eReceipt').classList.add('hidden');
+    if (!walk && e.customer) {
+      try {
+        const r = await api(`/api/entries/${e.id}/receipt`);
+        $('eReceipt').href = r.whatsapp;
+        $('eReceipt').classList.remove('hidden');
+      } catch { /* receipt is optional */ }
+    }
+    if (!$('entryDialog').open) $('entryDialog').showModal();
+  }
+  const rowOpen = (e) => {
+    const li = e.target.closest('[data-eid]');
+    if (li && (e.type === 'click' || e.key === 'Enter')) openEntrySheet(li.dataset.eid);
+  };
+  ['recent', 'dEntries', 'dataCard'].forEach((id) => {
+    $(id).addEventListener('click', rowOpen);
+    $(id).addEventListener('keydown', rowOpen);
+  });
+  $('ePlay').addEventListener('click', () => {
+    if (!openEntry) return;
+    if (playing) playing.pause();
+    playing = new Audio(`/api/entries/${openEntry.id}/audio`);
+    playing.play().catch(() => showReply({ te: 'రికార్డింగ్ ప్లే కాలేదు.', en: 'Could not play this recording.' }));
+  });
+  $('eDelete').addEventListener('click', async () => {
+    if (!openEntry) return;
+    if (!confirm(`${rupee(openEntry.amount)} నమోదు తీసివేయాలా? దీన్ని తిరిగి తేలేము.\nRemove this entry? This cannot be undone.`)) return;
+    await api(`/api/entries/${openEntry.id}`, { method: 'DELETE' });
+    $('entryDialog').close();
+    if ($('customerDialog').open && openCustomer) openCustomerPage(openCustomer.id);
+    refresh();
+  });
 
   /** One place that moves the conversation forward after the server answers. */
   function handle(resp) {
@@ -456,7 +512,6 @@
     sendText(v);
   });
 
-  let playing = null;
   document.body.addEventListener('click', async (e) => {
     const play = e.target.closest('[data-play]');
     if (play) {
@@ -518,7 +573,7 @@
     $('dBalance').textContent = d.balance > 0 ? `బాకీ ${rupee(d.balance)}` : 'ఏమీ బాకీ లేదు';
     $('dPhone').value = d.customer.phone || '';
     $('dStatement').href = d.statement.whatsapp;
-    $('dEntries').innerHTML = d.entries.map((x) => entryRow(x, { withName: false, removable: true })).join('') || '<li><span class="empty">ఇంకా నమోదులు లేవు</span></li>';
+    $('dEntries').innerHTML = d.entries.map((x) => entryRow(x, { withName: false })).join('') || '<li><span class="empty">ఇంకా నమోదులు లేవు</span></li>';
     if (!$('customerDialog').open) $('customerDialog').showModal();
   }
   $('customers').addEventListener('click', (e) => { const li = e.target.closest('[data-cid]'); if (li) openCustomerPage(li.dataset.cid); });
@@ -583,6 +638,17 @@
     document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${name}`));
     window.scrollTo(0, 0);
   }
+  // Typing new stock on the Stock screen: the confirmation happens in the conversation on the home screen.
+  $('stockTypeForm').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const v = $('stockTypeInput').value.trim();
+    if (!v) return;
+    $('stockTypeInput').value = '';
+    state.lastAudio = null;
+    showView('home');
+    sendText(v);
+  });
+
   // "Speak" buttons on other screens bring you to the conversation and start listening.
   document.querySelectorAll('[data-mic-go]').forEach((b) => b.addEventListener('click', (e) => {
     showView('home');

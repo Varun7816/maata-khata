@@ -187,8 +187,11 @@ small { display: block; font-size: .75rem; color: var(--muted); font-weight: 400
 .list .end { text-align: right; flex: none; max-width: 46%; }
 .list .amt { font-weight: 700; font-size: 1.05rem; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .amt.credit { color: var(--credit); }
-.amt.payment { color: var(--paid); }
-.amt.cash_sale { color: var(--text); }
+.amt.payment, .amt.cash_sale { color: var(--paid); }
+.pill { display: inline-block; margin-top: 3px; font-size: .68rem; font-weight: 700; line-height: 1; padding: 4px 8px; border-radius: 999px; letter-spacing: .02em; }
+.pill.appu { background: var(--credit-soft); color: var(--credit); }
+.pill.cash { background: var(--paid-soft); color: var(--paid); }
+.pill.upi { background: #e8eefc; color: #2f4fb5; }
 .list .tools { display: flex; gap: 12px; justify-content: flex-end; margin-top: 2px; }
 .list .tools button { border: 0; background: none; padding: 2px 0; font-size: .78rem; color: var(--muted); cursor: pointer; }
 .list .tools .play { color: var(--brand); font-weight: 600; }

@@ -93,6 +93,7 @@ function saveEntry(pending) {
     items: pending.items || [],
     dueDate: pending.dueDate || null,
     raw: pending.transcript || '',
+    method: pending.method || null,
     confidence: pending.confidence,
     source: pending.source || 'voice',
   });
@@ -244,7 +245,7 @@ app.post('/api/entries', wrap(async (req, res) => {
     const customer = b.customerId ? store.getCustomer(b.customerId) : null;
     pending = {
       intent: b.intent, amount: Number(b.amount), customer, newCustomerName: customer ? null : b.newCustomerName,
-      dueDate: b.dueDate || null, items: [], transcript: b.note || '(typed)', source: 'manual', confidence: 1,
+      dueDate: b.dueDate || null, items: [], transcript: b.note || '(typed)', source: 'manual', confidence: 1, method: b.method || 'cash',
     };
   }
   if (b.customerId && !pending.customer) pending.customer = store.getCustomer(b.customerId);

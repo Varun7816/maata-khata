@@ -145,3 +145,11 @@ test('saying just a new name switches the entry to a new customer', () => {
   const r = parse('Ramesh 120 rupayalu appu', ctx);
   assert.equal(applyCorrection(r, 'Ravi', ctx).result.newCustomerName, 'Ravi');
 });
+
+test('payments and cash sales record Cash or UPI', () => {
+  assert.equal(parse('Ramesh 100 UPI lo icchadu', ctx).method, 'upi');
+  assert.equal(parse('Ramesh 100 phonepe chesadu icchadu', ctx).method, 'upi');
+  assert.equal(parse('Ramesh 100 icchadu', ctx).method, 'cash');
+  assert.equal(parse('rendu kilolu biyyam ammanu 96 rupayalu gpay', ctx).method, 'upi');
+  assert.equal(parse('Ramesh 120 appu', ctx).method, undefined);
+});

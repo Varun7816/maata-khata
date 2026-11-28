@@ -78,6 +78,12 @@ const UNIT_CANON = new Map();
 for (const [te, list] of UNIT_NAMES) for (const u of list) UNIT_CANON.set(norm(u), te);
 const unitName = (tok) => UNIT_CANON.get(tok.n) || tok.raw;
 
+// How the money came in: UPI apps or cash. Said as "UPI lo icchadu", "PhonePe chesadu", "cash icchadu".
+const UPI_WORDS = words('upi', 'యూపీఐ', 'phonepe', 'phone pe', 'ఫోన్‌పే', 'ఫోన్పే', 'gpay', 'googlepay', 'జీపే', 'paytm', 'పేటీఎం', 'online', 'ఆన్‌లైన్', 'ఆన్లైన్', 'scan', 'స్కాన్', 'qr', 'bhim');
+function paymentMethod(tokens) {
+  return tokens.some((t) => UPI_WORDS.has(t.n) || t.n.startsWith('fonpe') || t.n.startsWith('phonep')) ? 'upi' : 'cash';
+}
+
 const CREDIT_WORDS = words('appu', 'అప్పు', 'udhaar', 'udhar', 'ఉద్దెర', 'uddera', 'credit', 'khata', 'ఖాతా', 'baaki', 'బాకీ');
 const QUESTION_WORDS = words('entha', 'ఎంత', 'enti', 'how', 'kitna', 'cheppu', 'చెప్పు', 'evaru', 'ఎవరు', 'who', 'evari');
 const TODAY_WORDS = words('ivvala', 'ఇవాళ', 'ఈరోజు', 'eeroju', 'today', 'aaj', 'ఇవ్వాళ');
@@ -491,6 +497,7 @@ function parse(text, ctx = {}) {
   }
   result.amount = amount;
   result.items = items;
+  if (result.intent === 'payment' || result.intent === 'cash_sale') result.method = paymentMethod(tokens);
   if (due && result.intent === 'credit') { result.dueDate = due.date; result.dueLabel = due.label; }
 
   if (result.intent === 'unknown') result.missing.push('intent');

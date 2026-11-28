@@ -36,7 +36,7 @@ class Store {
     const days = (n) => new Date(now.getTime() - n * 86400000).toISOString();
     // A little history so balances, reminders and "top debtors" have something to show.
     this.addEntry({ customerId: ids[0], intent: 'credit', amount: 220, items: [{ name: 'బియ్యం', en: 'rice', qty: 2, unit: 'కిలో', price: null }, { name: 'నూనె', en: 'oil', qty: 1, unit: 'లీటర్', price: null }], dueDate: istDate(now, -3), raw: 'seed', createdAt: days(6) });
-    this.addEntry({ customerId: ids[0], intent: 'payment', amount: 100, raw: 'seed', createdAt: days(4) });
+    this.addEntry({ customerId: ids[0], intent: 'payment', amount: 100, method: 'upi', raw: 'seed', createdAt: days(4) });
     this.addEntry({ customerId: ids[1], intent: 'credit', amount: 450, items: [{ name: 'కందిపప్పు', en: 'toor dal', qty: 2, unit: 'కిలో', price: null }, { name: 'చక్కెర', en: 'sugar', qty: 1, unit: 'కిలో', price: null }, { name: 'సబ్బు', en: 'soap', qty: 3, unit: '', price: null }], dueDate: istDate(now, -1), raw: 'seed', createdAt: days(5) });
     this.addEntry({ customerId: ids[2], intent: 'credit', amount: 80, items: [{ name: 'పాలు', en: 'milk', qty: 2, unit: 'ప్యాకెట్', price: null }], dueDate: istDate(now, 5), raw: 'seed', createdAt: days(2) });
     this.addEntry({ customerId: ids[4], intent: 'credit', amount: 300, raw: 'seed', createdAt: days(9) });
@@ -76,6 +76,7 @@ class Store {
         this.data.entries.push({
           id: this.id(), customerId: walkIn.id, intent: 'cash_sale', amount: Math.round(q * sell),
           items: [{ name, en, qty: q, unit, price: Math.round(q * sell) }], dueDate: null, raw: 'seed', confidence: 1, source: 'seed',
+          method: (idx + d) % 3 === 0 ? 'upi' : 'cash',
           createdAt: ago(Math.max(1, d) + idx / 24),
         });
       }
@@ -159,7 +160,7 @@ class Store {
   /** Named customers (the hidden walk-in customer is left out of lists and name matching). */
   customers() { return this.data.customers.filter((c) => !c.walkIn); }
 
-  addEntry({ customerId, intent, amount, items = [], dueDate = null, raw = '', confidence = null, source = 'voice', createdAt }) {
+  addEntry({ customerId, intent, amount, items = [], dueDate = null, raw = '', confidence = null, source = 'voice', method = null, createdAt }) {
     if (!['credit', 'payment', 'cash_sale'].includes(intent)) throw new Error(`Unknown entry type: ${intent}`);
     const value = Math.round(Number(amount));
     if (!Number.isFinite(value) || value <= 0) throw new Error('Amount must be a positive number');
@@ -171,6 +172,7 @@ class Store {
       amount: value,
       items,
       dueDate,
+      method: intent === 'credit' ? null : (method === 'upi' ? 'upi' : 'cash'),
       raw, // exact words heard, kept so any entry can be checked later
       confidence,
       source,

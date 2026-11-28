@@ -9,6 +9,7 @@
     customers: [],
     manualCustomer: null,
     hint: null, // 'stock' while adding new stock from the Stock screen
+    talkAt: 'home', // which screen the conversation is shown on
     lastAudio: null, // most recent recording
     entryAudio: null, // recording of the sentence that created the pending entry
   };
@@ -304,6 +305,7 @@
         showReply(resp.reply);
     }
     $('manualCard').classList.toggle('hidden', state.failures < 2);
+    if (state.talkAt === 'stock') $('talk').scrollIntoView({ block: 'start', behavior: 'smooth' });
     if (resp.reply) speak(resp.reply.te);
   }
 
@@ -337,8 +339,29 @@
 
   // ---------- Listening ----------
   const mic = $('mic');
-  const busy = (on) => { mic.classList.toggle('busy', on); $('micLabel').textContent = on ? 'చూస్తోంది…' : 'మాట్లాడండి'; };
-  const listening = (on) => { mic.classList.toggle('listening', on); $('micLabel').textContent = on ? 'వింటోంది… ఆపడానికి నొక్కండి' : 'మాట్లాడండి'; };
+  const sayStock = $('sayStock');
+  const STOCK_LABEL = 'కొత్త సరుకు వచ్చిందా? చెప్పండి';
+  const busy = (on) => {
+    mic.classList.toggle('busy', on);
+    sayStock.classList.toggle('busy', on);
+    $('micLabel').textContent = on ? 'చూస్తోంది…' : 'మాట్లాడండి';
+    if (state.talkAt === 'stock') $('sayStockLabel').textContent = on ? 'చూస్తోంది…' : STOCK_LABEL;
+  };
+  const listening = (on) => {
+    mic.classList.toggle('listening', on);
+    $('micLabel').textContent = on ? 'వింటోంది… ఆపడానికి నొక్కండి' : 'మాట్లాడండి';
+    // The Stock screen's speak button shows the same state while adding stock there.
+    sayStock.classList.toggle('listening', on && state.talkAt === 'stock');
+    $('sayStockLabel').textContent = on && state.talkAt === 'stock' ? 'వింటోంది… ఆపడానికి నొక్కండి' : STOCK_LABEL;
+  };
+
+  /** The conversation (heard text, reply, confirm slip, saved card) appears on the screen you're using. */
+  function placeTalk(where) {
+    const talk = $('talk');
+    if (where === 'stock') $('stockTalkSlot').appendChild(talk);
+    else mic.before(talk);
+    state.talkAt = where;
+  }
 
   // Records audio in every mode: Sarvam transcribes it, and it is kept as the entry's voice receipt.
   const recorder = { media: null, chunks: [], stream: null, started: 0, timer: null, upload: false };
@@ -503,7 +526,10 @@
     if (state.mode === 'sarvam') stopRecording();
     else if (recog) recog.stop();
   }
-  mic.addEventListener('pointerdown', micDown);
+  mic.addEventListener('pointerdown', (e) => {
+    if (!active) placeTalk('home');
+    micDown(e);
+  });
   mic.addEventListener('pointerup', micUp);
   mic.addEventListener('pointercancel', micUp);
   mic.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -521,6 +547,7 @@
   $('options').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) sendText(b.dataset.name); });
   $('typeForm').addEventListener('submit', (e) => {
     e.preventDefault();
+    placeTalk('home');
     if (!(state.pending && state.pending.intent === 'stock_in')) state.hint = null;
     const v = $('typeInput').value;
     $('typeInput').value = '';
@@ -568,7 +595,10 @@
 
   // ---------- Tabs and lists ----------
   document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => {
-    showView(b.dataset.view);
+    const view = b.dataset.view;
+    if (view === 'home') placeTalk('home');
+    if (view === 'stock' && state.pending && state.pending.intent === 'stock_in') placeTalk('stock');
+    showView(view);
     refresh();
   }));
 
@@ -642,37 +672,79 @@
     $('topSellers').innerHTML = r.topSellers.map((p) => `<li><div><div class="who">${esc(p.name)}</div><div class="bar"><i style="width:${Math.round((p.sold30 / max) * 100)}%"></i></div></div><span class="n">${p.sold30} ${esc(p.unit || '')}</span></li>`).join('')
       || '<li class="none"><span class="empty">అమ్మకాలు నమోదైన తర్వాత ఇక్కడ కనిపిస్తాయి.</span></li>';
 
-    $('stockList').innerHTML = r.products.map((p) => {
+    state.stockReport = r;
+    renderStockList();
+  }
+
+  /** All-stock list, filtered by the search box (Telugu, English or romanised: పనీర్ / paneer / biyyam). */
+  function renderStockList() {
+    const r = state.stockReport;
+    if (!r) return;
+    const q = $('stockSearch').value.trim().toLowerCase();
+    // While searching, results show right under the search box (alerts and top 10 step aside).
+    $('stockInsights').classList.toggle('hidden', Boolean(q));
+    const shown = !q ? r.products : r.products.filter((p) => [p.name, p.en, p.latin, p.key].some((f) => String(f || '').toLowerCase().includes(q)));
+    $('stockCountLabel').textContent = q ? `${shown.length} / ${r.products.length}` : 'all stock';
+    if (q && !shown.length) {
+      $('stockList').innerHTML = `<li><span class="empty">"${esc(q)}" స్టాక్‌లో లేదు. పైన బటన్‌తో కొత్త సరుకుగా చేర్చండి.</span></li>`;
+      return;
+    }
+    $('stockList').innerHTML = shown.map((p) => {
       const tag = p.flags.includes('out') ? '<span class="tag out">అయిపోయింది</span>' : p.flags.includes('low') ? '<span class="tag low">తక్కువ</span>' : p.flags.includes('expired') || p.flags.includes('expiring') ? '<span class="tag exp">గడువు</span>' : '';
       const price = p.cost || p.sell ? `${p.cost ? rupee(p.cost) : '?'} → ${p.sell ? rupee(p.sell) : '?'}${p.margin !== null ? ` (${p.margin}%)` : ''}` : 'ధర నమోదు లేదు';
       return `<li>${avatar(p.name, 'item')}<div class="main"><div class="who">${esc(p.name)}${tag}</div><div class="sub">${price}</div>${p.nextExpiry ? `<div class="meta">గడువు ${fmtDate(p.nextExpiry)}</div>` : ''}</div><div class="end"><div class="qty ${p.qty <= 0 ? 'zero' : ''}">${qtyText(p)}</div>${p.daysLeft !== null && p.qty > 0 ? `<div class="meta">~${p.daysLeft} రోజులు</div>` : ''}</div></li>`;
     }).join('') || '<li><span class="empty">ఇంకా సరుకు నమోదు లేదు. పైన బటన్ నొక్కి చెప్పండి.</span></li>';
   }
 
+  $('stockSearch').addEventListener('input', renderStockList);
+  // Voice search: say the item ("పనీర్") and the list filters to it.
+  $('stockSearchMic').addEventListener('click', () => {
+    if (!SR) { $('stockSearch').focus(); return; }
+    const btn = $('stockSearchMic');
+    const rec = new SR();
+    rec.lang = 'te-IN';
+    rec.interimResults = true;
+    btn.classList.add('listening');
+    rec.onresult = (e) => {
+      const text = [...e.results].map((x) => x[0].transcript).join(' ').trim();
+      $('stockSearch').value = text.replace(/[.?!।]+$/, '');
+      renderStockList();
+    };
+    rec.onend = () => btn.classList.remove('listening');
+    rec.onerror = () => btn.classList.remove('listening');
+    try { rec.start(); } catch { btn.classList.remove('listening'); }
+  });
+
   function showView(name) {
     document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('active', x.dataset.view === name));
     document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${name}`));
     window.scrollTo(0, 0);
   }
-  // Typing new stock on the Stock screen: the confirmation happens in the conversation on the home screen.
+  // Typing new stock on the Stock screen: the confirmation appears right there, under the box.
   $('stockTypeForm').addEventListener('submit', (e) => {
     e.preventDefault();
     const v = $('stockTypeInput').value.trim();
     if (!v) return;
     $('stockTypeInput').value = '';
     state.lastAudio = null;
-    showView('home');
+    // Continuing a stock entry ("95 కి అమ్ముతాను") keeps it; anything else starts a new one.
+    if (!(state.pending && state.pending.intent === 'stock_in')) state.pending = null;
+    placeTalk('stock');
     state.hint = 'stock';
-    state.pending = null;
     sendText(v);
   });
 
-  // "Speak" buttons on other screens bring you to the conversation and start listening.
+  // The Stock screen's speak button listens for new stock and answers on the same screen.
   document.querySelectorAll('[data-mic-go]').forEach((b) => b.addEventListener('click', (e) => {
-    showView('home');
+    if (active) { micDown(e); return; } // second tap stops listening
+    placeTalk('stock');
     state.hint = 'stock';
-    state.pending = null;
-    showReply({ te: 'కొత్త సరుకు చెప్పండి: ఏది, ఎంత, ధర.', en: 'Say the new stock: what, how much, and the price.' });
+    if (!(state.pending && state.pending.intent === 'stock_in')) {
+      state.pending = null;
+      showConfirm(null);
+      showSaved(null);
+      showReply({ te: 'కొత్త సరుకు చెప్పండి: ఏది, ఎంత, ధర.', en: 'Say the new stock: what, how much, and the price.' });
+    }
     micDown(e);
   }));
 

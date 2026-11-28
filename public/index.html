@@ -27,7 +27,7 @@
         <div class="stat paid"><span>ఈరోజు వచ్చింది</span><b id="tReceived">₹0</b><small>cash + UPI received today</small></div>
       </div>
 
-      <div class="talk" aria-live="polite">
+      <div class="talk" id="talk" aria-live="polite">
         <p class="heard" id="heard">మైక్ నొక్కి తెలుగులో మాట్లాడండి<small>Tap the mic, or hold it, and speak in Telugu</small></p>
 
         <div class="reply hidden" id="replyBox">
@@ -99,9 +99,9 @@
         <div class="stat paid"><span>లాభం</span><b id="sProfit">₹0</b><small>earned, 30 days</small></div>
       </div>
 
-      <button type="button" class="say-stock" data-mic-go>
+      <button type="button" class="say-stock" id="sayStock" data-mic-go>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2Z"/></svg>
-        <span>కొత్త సరుకు వచ్చిందా? చెప్పండి<small>“50 కిలోల బియ్యం కొన్నాను, కిలో 40 కి, 48 కి అమ్ముతాను, expiry మార్చి”</small></span>
+        <span><span id="sayStockLabel">కొత్త సరుకు వచ్చిందా? చెప్పండి</span><small>“50 కిలోల బియ్యం కొన్నాను, కిలో 40 కి, 48 కి అమ్ముతాను, expiry మార్చి”</small></span>
       </button>
 
       <form class="type-in stock-type" id="stockTypeForm" autocomplete="off">
@@ -110,12 +110,22 @@
         <button type="submit">రాయి</button>
       </form>
 
-      <div class="alerts" id="alerts"></div>
+      <div id="stockTalkSlot"></div>
 
-      <h2 class="section-title">ఎక్కువ అమ్ముడయ్యేవి <small>top 10, last 30 days</small></h2>
-      <ol class="ranks" id="topSellers"></ol>
+      <div class="stock-search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4a6 6 0 1 0 3.47 10.9l4.82 4.81 1.41-1.41-4.81-4.82A6 6 0 0 0 10 4Zm0 2a4 4 0 1 1 0 8 4 4 0 0 1 0-8Z"/></svg>
+        <input id="stockSearch" type="search" placeholder="సరుకు వెతకండి: పనీర్, paneer, biyyam" aria-label="Search stock">
+        <button type="button" id="stockSearchMic" aria-label="Search by voice"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2Z"/></svg></button>
+      </div>
 
-      <h2 class="section-title">మొత్తం సరుకు <small>all stock</small></h2>
+      <div id="stockInsights">
+        <div class="alerts" id="alerts"></div>
+
+        <h2 class="section-title">ఎక్కువ అమ్ముడయ్యేవి <small>top 10, last 30 days</small></h2>
+        <ol class="ranks" id="topSellers"></ol>
+      </div>
+
+      <h2 class="section-title">మొత్తం సరుకు <small id="stockCountLabel">all stock</small></h2>
       <ol class="list" id="stockList"></ol>
     </section>
 

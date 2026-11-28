@@ -2,7 +2,7 @@
 // (items on credit and cash sales). Stock is used first-in-first-out, so the oldest batch,
 // with its own price and expiry, is the one being sold.
 
-const { norm } = require('./telugu');
+const { norm, transliterate } = require('./telugu');
 
 const DAY = 86400000;
 const EXPIRY_WARN_DAYS = 15;
@@ -113,6 +113,7 @@ function analyse(p, now) {
 
   return {
     key: p.key, name: p.name, en: p.en, unit: p.unit,
+    latin: transliterate(p.name).toLowerCase(), // so "biyyam" finds బియ్యం in search
     tracked: batches.length > 0, qty, bought, sold30, sold7, perDay: Math.round(perDay * 10) / 10,
     daysLeft: daysLeft === null ? null : Math.round(daysLeft), cost, sell,
     margin: margin === null ? null : Math.round(margin * 1000) / 10,

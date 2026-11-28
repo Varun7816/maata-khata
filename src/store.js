@@ -249,7 +249,8 @@ class Store {
   dayTotals(day = istDate()) {
     const todays = this.data.entries.filter((e) => istDate(new Date(e.createdAt)) === day);
     const sum = (type) => todays.filter((e) => e.intent === type).reduce((s, e) => s + e.amount, 0);
-    return { day, credit: sum('credit'), received: sum('payment'), cashSales: sum('cash_sale'), count: todays.length };
+    // "Received" is all money that came in today: old credit paid back plus cash/UPI sales.
+    return { day, credit: sum('credit'), received: sum('payment') + sum('cash_sale'), repaid: sum('payment'), cashSales: sum('cash_sale'), count: todays.length };
   }
 
   recentEntries(n = 5) {

@@ -27,3 +27,12 @@ test('out of stock, fast sellers and things to avoid', () => {
   const agarbatti = r.avoid.find((p) => p.en === 'agarbatti');
   assert.ok(agarbatti && agarbatti.avoid.length === 2); // slow and thin margin
 });
+
+test('profit earned counts sales at their price minus first-in cost', () => {
+  const r = inventoryReport(stockIns, entries, now);
+  const rice = r.products.find((p) => p.en === 'rice');
+  // 55 rice sold, no sale price given: 50 from the Rs 40->48 batch, 5 from the Rs 42->50 batch
+  assert.equal(rice.revenue30, 50 * 48 + 5 * 50);
+  assert.equal(rice.profit30, 50 * 8 + 5 * 8);
+  assert.ok(r.totals.profit30 > 0);
+});

@@ -76,7 +76,7 @@ const UNIT_NAMES = [
 ];
 const UNIT_CANON = new Map();
 for (const [te, list] of UNIT_NAMES) for (const u of list) UNIT_CANON.set(norm(u), te);
-const UNIT_PREFIXES = [['kilo', 'కిలో'], ['kg', 'కిలో'], ['litr', 'లీటర్'], ['liter', 'లీటర్'], ['litar', 'లీటర్'], ['paket', 'ప్యాకెట్'], ['pyaket', 'ప్యాకెట్'], ['dajan', 'డజను'], ['dozen', 'డజను'], ['sanc', 'సంచి'], ['gram', 'గ్రాములు']];
+const UNIT_PREFIXES = [['kilo', 'కిలో'], ['kg', 'కిలో'], ['litr', 'లీటర్'], ['liter', 'లీటర్'], ['litar', 'లీటర్'], ['paket', 'ప్యాకెట్'], ['packet', 'ప్యాకెట్'], ['pyaket', 'ప్యాకెట్'], ['dajan', 'డజను'], ['dozen', 'డజను'], ['sanc', 'సంచి'], ['gram', 'గ్రాములు']];
 /** Any form of a unit: "ప్యాకెట్ల", "packets", "kilola", "litres" all count. */
 const isUnit = (tok) => Boolean(tok) && (QTY_UNITS.has(tok.n) || UNIT_PREFIXES.some(([p]) => tok.n.startsWith(p)));
 const unitName = (tok) => UNIT_CANON.get(tok.n) || (UNIT_PREFIXES.find(([p]) => tok.n.startsWith(p)) || [])[1] || tok.raw;
@@ -97,7 +97,7 @@ const YES_WORDS = words('sare', 'సరే', 'avunu', 'అవును', 'ok', '
 const NO_WORDS = words('kaadu', 'కాదు', 'vaddu', 'వద్దు', 'no', 'cancel', 'tappu', 'తప్పు', 'wrong', 'nahi', 'kadu');
 const NAME_STOP = words('garu', 'గారు', 'ki', 'ku', 'ne', 'ni', 'lo', 'ఒక', 'oka', 'mariyu', 'and', 'inka', 'కి', 'కు',
   'upi', 'cash', 'క్యాష్', 'phonepe', 'gpay', 'paytm', 'nundi', 'నుంచి', 'tho', 'ga', 'aa', 'ee', 'ఈ', 'ఆ',
-  'repu', 'రేపు', 'ellundi', 'ఎల్లుండి', 'malli', 'మళ్ళీ', 'amount', 'naaku', 'naa', 'customer', 'కస్టమర్', 'kastamar', 'kottha', 'కొత్త', 'new', 'mottam', 'మొత్తం', 'total', 'motham');
+  'repu', 'రేపు', 'ellundi', 'ఎల్లుండి', 'malli', 'మళ్ళీ', 'amount', 'naaku', 'naa', 'customer', 'కస్టమర్', 'kastamar', 'kottha', 'కొత్త', 'new', 'nagadu', 'నగదు', 'dabbu', 'డబ్బు', 'paisalu', 'పైసలు', 'money', 'mottam', 'మొత్తం', 'total', 'motham');
 
 // Verb stems, matched on the start of the normalised token.
 const TOOK_STEMS = ['tisuk', 'tisk', 'tesk', 'tiska', 'konadu', 'konaru', 'koni', 'konindi', 'ttook', 'took', 'bought', 'liya', 'tisindi'];
@@ -505,6 +505,12 @@ function parse(text, ctx = {}) {
     result.walkIn = true;
   } else if (!result.customer && !result.customerOptions.length) {
     result.newCustomerName = guessNewName(tokens, usedIdx);
+    // Items paid for on the spot with no name ("5 bread packets, nagadu icchadu") is a walk-in cash sale.
+    const paidForItems = result.intent === 'cash_sale' || (result.intent === 'payment' && items.some((i) => i.name));
+    if (!result.newCustomerName && paidForItems) {
+      result.intent = 'cash_sale';
+      result.walkIn = true;
+    }
   }
   result.amount = amount;
   result.items = items;

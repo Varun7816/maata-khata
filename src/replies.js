@@ -118,8 +118,8 @@ function todayReply(totals, type) {
     return { te: `ఈరోజు ${rupees(totals.received)} వచ్చాయి.`, en: `Received today: ₹${totals.received}.` };
   }
   return {
-    te: `ఈరోజు ${rupees(totals.credit)} అప్పు, ${rupees(totals.received)} వచ్చాయి, ${rupees(totals.cashSales)} నగదు అమ్మకం.`,
-    en: `Today: ₹${totals.credit} credit given, ₹${totals.received} received, ₹${totals.cashSales} cash sales.`,
+    te: `ఈరోజు ${rupees(totals.credit)} అప్పు ఇచ్చారు, ${rupees(totals.received)} వచ్చాయి.`,
+    en: `Today: ₹${totals.credit} credit given, ₹${totals.received} received (₹${totals.repaid} paid back, ₹${totals.cashSales} from sales).`,
   };
 }
 

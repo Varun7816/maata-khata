@@ -32,6 +32,7 @@ Without Docker: `npm install && npm start` (Node 20+).
 | `ivvala entha appu icchanu` | Credit given today |
 | `evaru ekkuva baaki unnaru` | Top 5 customers by amount owed |
 | `Ravi appu teeskunnadu`, then `nooru iravai rupayalu` | Asks only for the missing amount, then a new-customer confirmation |
+| `Suresh biyyam 120 nune 150 appu` | Two items with their own prices, total ₹270 |
 | `Suresh 2000 appu` | Flags the amount as unusually high for Suresh before saving |
 
 ## The voice flow
@@ -51,6 +52,17 @@ Without Docker: `npm install && npm start` (Node 20+).
 - **Two misunderstandings in a row:** large customer buttons and a number keypad appear, so the sale is never lost.
 - **No API key, or the API is down:** the app falls back to browser speech and the built-in parser.
 
+## When a customer says "I never took that"
+
+Credit disputes are the biggest risk of selling on appu, so every entry carries proof:
+
+- **What was taken:** items are picked out of the sentence, with quantities and per-item prices. For example, "rendu kilo biyyam, oka litre nune, rendu sabbulu, mottam 270" becomes three items and ₹270. About 35 common kirana items are recognised in Telugu, romanised Telugu, English and Hindi.
+- **Voice receipt:** the shopkeeper's own recording is saved with the entry, and anyone can play it back (▶ వినండి) next to that line in the ledger.
+- **WhatsApp receipt, the same day:** after saving, one tap sends the customer an itemised message with the date, time and new balance. It ends with "తప్పు ఉంటే ఈరోజే చెప్పండి" ("if anything is wrong, tell us today"), so mistakes surface while everyone still remembers.
+- **Full statement:** the customer page sends their whole khata, with every entry, the items and a running balance.
+
+Nothing is ever sent automatically. WhatsApp opens with the message ready, and the shopkeeper taps send.
+
 ## Other screens
 
 - **Customers:** sorted by amount owed, full history, phone number editing.
@@ -66,7 +78,8 @@ src/server.js    Express API and the conversation state machine
 src/store.js     JSON-file ledger (Docker volume), balances, overdue, CSV
 src/sarvam.js    optional Sarvam STT, LLM and TTS calls
 src/replies.js   what the app says back (Telugu + English)
-public/          mobile web app (hold-to-talk, read-back, confirm)
+public/          mobile web app (tap-to-talk, read-back, confirm, voice receipts)
+public/fonts/    Ramabhadra + Noto Sans Telugu (SIL Open Font License), bundled for offline use
 test/            node --test parser tests  (npm test)
 ```
 

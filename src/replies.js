@@ -37,9 +37,11 @@ function confirmReply(r, { unusualAmount = false } = {}) {
   const nm = enName(name);
   const lines = [];
   const en = [];
+  const itemsTe = (r.items || []).filter((i) => i.name).map((i) => i.name).join(', ');
+  const itemsEn = (r.items || []).filter((i) => i.en || i.name).map((i) => `${i.qty ? `${i.qty} ` : ''}${i.en || i.name}`).join(', ');
   if (r.intent === 'credit') {
-    lines.push(`${name} కి ${rupees(r.amount)} అప్పు${dueText(r)}.`);
-    en.push(`Credit ₹${r.amount} to ${nm}${r.dueDate ? `, due ${r.dueDate}` : ''}.`);
+    lines.push(`${name} కి ${itemsTe ? `${itemsTe}, ` : ''}${rupees(r.amount)} అప్పు${dueText(r)}.`);
+    en.push(`Credit ₹${r.amount} to ${nm}${itemsEn ? ` for ${itemsEn}` : ''}${r.dueDate ? `, due ${r.dueDate}` : ''}.`);
   } else if (r.intent === 'payment') {
     lines.push(`${name} నుంచి ${rupees(r.amount)} వచ్చాయి.`);
     en.push(`Payment of ₹${r.amount} received from ${nm}.`);
@@ -115,4 +117,48 @@ function reminderMessage(customer, shopName) {
   return `నమస్కారం ${customer.name} గారు, మీ ${rupees(customer.balance)} బాకీ ఉంది. వీలైనప్పుడు ఇవ్వండి. ధన్యవాదాలు – ${shopName}`;
 }
 
-module.exports = { confirmReply, clarifyReply, savedReply, balanceReply, todayReply, topReply, reminderMessage };
+const istTime = (iso) => new Date(iso).toLocaleString('en-IN', {
+  timeZone: 'Asia/Kolkata', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true,
+});
+
+function itemLine(i) {
+  const qty = i.qty ? `${i.qty}${i.unit ? ` ${i.unit}` : ''} ` : '';
+  const price = i.price ? ` – ₹${i.price}` : '';
+  return `${qty}${i.name}${price}`.trim();
+}
+
+const TYPE_TE = { credit: 'అప్పు', payment: 'జమ', cash_sale: 'నగదు' };
+
+/**
+ * Receipt the customer gets on WhatsApp right after the entry is saved.
+ * They see what was written against their name while the sale is fresh,
+ * so "I never took that" can be settled the same day.
+ */
+function receiptMessage(entry, customer, balance, shopName) {
+  const lines = [`నమస్కారం ${customer.name} గారు, ${shopName} నుంచి:`, ''];
+  if (entry.intent === 'payment') {
+    lines.push(`${istTime(entry.createdAt)} – ₹${entry.amount} జమ అయ్యింది. ధన్యవాదాలు.`);
+  } else {
+    lines.push(`${istTime(entry.createdAt)} – ${TYPE_TE[entry.intent]} ₹${entry.amount}`);
+    for (const i of entry.items || []) if (i.name) lines.push(`• ${itemLine(i)}`);
+    if (entry.dueDate) lines.push(`ఇవ్వవలసిన తేదీ: ${entry.dueDate}`);
+  }
+  lines.push('', `మొత్తం బాకీ: ₹${Math.max(balance, 0)}`, 'తప్పు ఉంటే ఈరోజే చెప్పండి.');
+  return lines.join('\n');
+}
+
+/** Full statement for a customer: every entry with date, items and running balance. */
+function statementMessage(customer, entries, shopName) {
+  const lines = [`${customer.name} గారి ఖాతా – ${shopName}`, ''];
+  let running = 0;
+  for (const e of [...entries].sort((a, b) => a.createdAt.localeCompare(b.createdAt))) {
+    if (e.intent === 'credit') running += e.amount;
+    if (e.intent === 'payment') running -= e.amount;
+    const items = (e.items || []).filter((i) => i.name).map(itemLine).join(', ');
+    lines.push(`${istTime(e.createdAt)}  ${TYPE_TE[e.intent]} ₹${e.amount}${items ? ` (${items})` : ''}  → బాకీ ₹${running}`);
+  }
+  lines.push('', `ఇప్పటి బాకీ: ₹${Math.max(running, 0)}`);
+  return lines.join('\n');
+}
+
+module.exports = { receiptMessage, statementMessage, confirmReply, clarifyReply, savedReply, balanceReply, todayReply, topReply, reminderMessage };

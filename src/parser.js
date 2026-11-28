@@ -12,6 +12,59 @@ const CURRENCY = words('rupayalu', 'rupaayalu', 'rupaay', 'rupaya', 'rupayi', 'r
 const QTY_UNITS = words('kilo', 'kilolu', 'kilola', 'kg', 'kgs', 'kejee', 'litre', 'liter', 'litru', 'litrlu', 'packet',
   'packetlu', 'paket', 'dozen', 'dajanu', 'bag', 'sanchi', 'కిలో', 'కిలోలు', 'కిలోల', 'లీటర్', 'లీటరు', 'ప్యాకెట్',
   'ప్యాకెట్లు', 'డజను', 'సంచి', 'గ్రాములు', 'grams', 'gram');
+// Common kirana items, so entries record WHAT was taken, not just how much.
+// Each entry: canonical Telugu name, English name, then the ways people say it.
+const ITEM_LIST = [
+  ['బియ్యం', 'rice', 'biyyam', 'biyam', 'బియ్యం', 'rice', 'chaval'],
+  ['కందిపప్పు', 'toor dal', 'kandipappu', 'కందిపప్పు', 'kandi'],
+  ['పప్పు', 'dal', 'pappu', 'పప్పు', 'dal', 'daal'],
+  ['మినపప్పు', 'urad dal', 'minapappu', 'మినపప్పు'],
+  ['నూనె', 'oil', 'nune', 'noone', 'నూనె', 'oil', 'tel'],
+  ['పాలు', 'milk', 'paalu', 'palu', 'పాలు', 'milk', 'doodh'],
+  ['పెరుగు', 'curd', 'perugu', 'పెరుగు', 'curd', 'dahi'],
+  ['చక్కెర', 'sugar', 'chakkera', 'చక్కెర', 'panchadara', 'పంచదార', 'sugar', 'cheeni'],
+  ['ఉప్పు', 'salt', 'uppu', 'ఉప్పు', 'salt'],
+  ['సబ్బు', 'soap', 'sabbu', 'సబ్బు', 'soap', 'sabbulu', 'సబ్బులు'],
+  ['గోధుమ పిండి', 'atta', 'godhuma', 'గోధుమ', 'atta', 'pindi', 'పిండి'],
+  ['రవ్వ', 'rava', 'ravva', 'రవ్వ', 'rava', 'suji'],
+  ['టీ పొడి', 'tea powder', 'tea', 'టీ', 'chai'],
+  ['కాఫీ పొడి', 'coffee powder', 'coffee', 'కాఫీ'],
+  ['గుడ్లు', 'eggs', 'gudlu', 'గుడ్లు', 'egg', 'eggs', 'kodiguddu', 'కోడిగుడ్లు', 'anda'],
+  ['బ్రెడ్', 'bread', 'bread', 'బ్రెడ్'],
+  ['బిస్కెట్లు', 'biscuits', 'biscuit', 'biscuits', 'బిస్కెట్', 'బిస్కెట్లు'],
+  ['చింతపండు', 'tamarind', 'chintapandu', 'చింతపండు'],
+  ['కారం', 'chilli powder', 'karam', 'kaaram', 'కారం', 'mirchi'],
+  ['పసుపు', 'turmeric', 'pasupu', 'పసుపు', 'haldi'],
+  ['ఉల్లిపాయలు', 'onions', 'ullipayalu', 'ఉల్లిపాయలు', 'ullipaya', 'ఉల్లిపాయ', 'onion', 'onions', 'pyaz'],
+  ['టమాటాలు', 'tomatoes', 'tomato', 'tomatoes', 'టమాటా', 'టమాటాలు', 'tamata'],
+  ['బంగాళదుంపలు', 'potatoes', 'bangaladumpa', 'బంగాళదుంప', 'potato', 'aloo'],
+  ['అగరబత్తి', 'agarbatti', 'agarbatti', 'అగరబత్తి', 'agarbathi'],
+  ['పేస్ట్', 'toothpaste', 'paste', 'పేస్ట్', 'colgate'],
+  ['షాంపూ', 'shampoo', 'shampoo', 'షాంపూ'],
+  ['మ్యాగీ', 'noodles', 'maggi', 'మ్యాగీ', 'noodles'],
+  ['కూల్ డ్రింక్', 'cold drink', 'cooldrink', 'కూల్డ్రింక్', 'thumsup', 'pepsi', 'coke'],
+  ['నీళ్ల బాటిల్', 'water bottle', 'bottle', 'బాటిల్', 'water'],
+  ['సిగరెట్లు', 'cigarettes', 'cigarette', 'సిగరెట్', 'cigarettes'],
+  ['బెల్లం', 'jaggery', 'bellam', 'బెల్లం', 'gud'],
+  ['వెల్లుల్లి', 'garlic', 'vellulli', 'వెల్లుల్లి', 'garlic'],
+  ['అల్లం', 'ginger', 'allam', 'అల్లం', 'ginger'],
+];
+const ITEMS = new Map();
+for (const [te, en, ...spellings] of ITEM_LIST) {
+  for (const sp of spellings) ITEMS.set(norm(sp), { name: te, en });
+}
+/** Item a token refers to, allowing Telugu case endings ("బియ్యాన్ని", "nunelo"). */
+function itemFor(token) {
+  if (!token) return null;
+  if (ITEMS.has(token.n)) return ITEMS.get(token.n);
+  if (token.n.length >= 4) {
+    for (const [key, item] of ITEMS) {
+      if (key.length >= 4 && token.n.startsWith(key) && token.n.length - key.length <= 3) return item;
+    }
+  }
+  return null;
+}
+
 const CREDIT_WORDS = words('appu', 'అప్పు', 'udhaar', 'udhar', 'ఉద్దెర', 'uddera', 'credit', 'khata', 'ఖాతా', 'baaki', 'బాకీ');
 const QUESTION_WORDS = words('entha', 'ఎంత', 'enti', 'how', 'kitna', 'cheppu', 'చెప్పు', 'evaru', 'ఎవరు', 'who', 'evari');
 const TODAY_WORDS = words('ivvala', 'ఇవాళ', 'ఈరోజు', 'eeroju', 'today', 'aaj', 'ఇవ్వాళ');
@@ -22,7 +75,7 @@ const YES_WORDS = words('sare', 'సరే', 'avunu', 'అవును', 'ok', '
 const NO_WORDS = words('kaadu', 'కాదు', 'vaddu', 'వద్దు', 'no', 'cancel', 'tappu', 'తప్పు', 'wrong', 'nahi', 'kadu');
 const NAME_STOP = words('garu', 'గారు', 'ki', 'ku', 'ne', 'ni', 'lo', 'ఒక', 'oka', 'mariyu', 'and', 'inka', 'కి', 'కు',
   'upi', 'cash', 'క్యాష్', 'phonepe', 'gpay', 'paytm', 'nundi', 'నుంచి', 'tho', 'ga', 'aa', 'ee', 'ఈ', 'ఆ',
-  'repu', 'రేపు', 'ellundi', 'ఎల్లుండి', 'malli', 'మళ్ళీ', 'amount', 'naaku', 'naa', 'customer', 'kottha', 'కొత్త');
+  'repu', 'రేపు', 'ellundi', 'ఎల్లుండి', 'malli', 'మళ్ళీ', 'amount', 'naaku', 'naa', 'customer', 'kottha', 'కొత్త', 'mottam', 'మొత్తం', 'total', 'motham');
 
 // Verb stems, matched on the start of the normalised token.
 const TOOK_STEMS = ['tisuk', 'tisk', 'tesk', 'tiska', 'konadu', 'konaru', 'koni', 'konindi', 'ttook', 'took', 'bought', 'liya', 'tisindi'];
@@ -63,31 +116,70 @@ function findDueDate(tokens, now) {
   return null;
 }
 
-/** Split numbers into the money amount and item quantities ("2 kilolu biyyam"). */
+/**
+ * Split the sentence into the money amount and the items taken.
+ * Handles "2 kilolu biyyam", "rendu sabbulu", "biyyam 120, nune 150" (per-item prices)
+ * and a total said with rupees ("mottam 270 rupayalu").
+ */
 function findAmountAndItems(tokens) {
   const nums = findNumbers(tokens);
   const items = [];
+  const usedNum = new Set();
   let amount = null;
   let amountSure = false;
+  const numAt = new Map(nums.map((n) => [n.start, n]));
+  const numEndingAt = (idx) => nums.find((n) => n.end === idx);
+
+  // Items: "<qty> <unit> <item>", "<qty> <item>" or just "<item>", optionally followed by its price.
+  for (let i = 0; i < tokens.length; i++) {
+    const item = itemFor(tokens[i]);
+    if (!item) continue;
+    const entry = { name: item.name, en: item.en, qty: null, unit: '', price: null };
+    const before = tokens[i - 1];
+    if (before && QTY_UNITS.has(before.n)) {
+      const q = numEndingAt(i - 1);
+      if (q) { entry.qty = q.value; entry.unit = before.raw; usedNum.add(q); }
+    } else {
+      // A bare count before an item ("rendu sabbulu"); bigger numbers are prices of the item before.
+      const q = numEndingAt(i);
+      if (q && !usedNum.has(q) && q.value <= 12) { entry.qty = q.value; usedNum.add(q); }
+    }
+    // A number right after the item (and not a quantity of the next item) is its price.
+    // Not when rupees follow: "60 rupayalu" after the last item is the total.
+    const after = numAt.get(i + 1);
+    if (after && !usedNum.has(after)) {
+      const next = tokens[after.end];
+      const isQtyOfNext = next && (QTY_UNITS.has(next.n) || (itemFor(next) && after.value <= 12));
+      const isTotal = next && CURRENCY.has(next.n);
+      if (!isQtyOfNext && !isTotal) { entry.price = after.value; usedNum.add(after); }
+    }
+    if (items.some((x) => x.name === entry.name && x.qty === entry.qty)) continue;
+    items.push(entry);
+  }
+
   const loose = [];
   for (const num of nums) {
+    if (usedNum.has(num)) continue;
     const next = tokens[num.end];
     const prev = tokens[num.start - 1];
     if ((next && CURRENCY.has(next.n)) || (prev && (prev.raw === '₹' || prev.n === 'rs'))) {
       amount = num.value;
       amountSure = true;
     } else if (next && QTY_UNITS.has(next.n)) {
+      // Quantity of something not in our item list: keep it with the word after the unit.
       const itemTok = tokens[num.end + 1];
-      items.push({
-        qty: num.value,
-        unit: next.raw,
-        name: itemTok && !CURRENCY.has(itemTok.n) && !findNumbers([itemTok]).length ? itemTok.raw : '',
-      });
+      const name = itemTok && !CURRENCY.has(itemTok.n) && !findNumbers([itemTok]).length ? itemTok.raw : '';
+      items.push({ name, en: '', qty: num.value, unit: next.raw, price: null });
     } else if (next && (next.n.startsWith('roj') || next.n === 'days')) {
       // "5 rojulo" is a due date, not money.
     } else {
       loose.push(num.value);
     }
+  }
+  const priced = items.filter((x) => x.price !== null);
+  if (amount === null && priced.length && priced.length === items.length) {
+    amount = priced.reduce((s, x) => s + x.price, 0);
+    amountSure = true;
   }
   if (amount === null && loose.length) amount = loose[loose.length - 1];
   return { amount, amountSure, items };
@@ -125,7 +217,7 @@ function matchCustomers(tokens, customers) {
 function guessNewName(tokens, usedIdx) {
   for (let i = 0; i < tokens.length; i++) {
     const t = tokens[i];
-    if (usedIdx.has(i) || NAME_STOP.has(t.n) || CURRENCY.has(t.n) || QTY_UNITS.has(t.n)) continue;
+    if (usedIdx.has(i) || NAME_STOP.has(t.n) || CURRENCY.has(t.n) || QTY_UNITS.has(t.n) || itemFor(t)) continue;
     if (CREDIT_WORDS.has(t.n) || QUESTION_WORDS.has(t.n) || TODAY_WORDS.has(t.n)) continue;
     if (startsWithAny(t.n, [...TOOK_STEMS, ...PAID_STEMS, ...WILL_PAY_STEMS])) continue;
     if (/^\d/.test(t.n) || t.n.length < 2) continue;
@@ -253,4 +345,4 @@ function applyCorrection(pending, text, ctx = {}) {
   return { kind: 'corrected', result: updated };
 }
 
-module.exports = { parse, applyCorrection, istDate, cleanName, matchCustomers };
+module.exports = { parse, applyCorrection, istDate, cleanName, matchCustomers, itemFor };

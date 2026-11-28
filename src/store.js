@@ -17,7 +17,8 @@ const SEED_CUSTOMERS = [
 class Store {
   constructor(dataDir) {
     this.file = path.join(dataDir, 'ledger.json');
-    fs.mkdirSync(dataDir, { recursive: true });
+    this.audioDir = path.join(dataDir, 'audio');
+    fs.mkdirSync(this.audioDir, { recursive: true });
     if (fs.existsSync(this.file)) {
       this.data = JSON.parse(fs.readFileSync(this.file, 'utf8'));
     } else {
@@ -31,10 +32,10 @@ class Store {
     const ids = SEED_CUSTOMERS.map((c) => this.addCustomer(c.name, c.phone).id);
     const days = (n) => new Date(now.getTime() - n * 86400000).toISOString();
     // A little history so balances, reminders and "top debtors" have something to show.
-    this.addEntry({ customerId: ids[0], intent: 'credit', amount: 220, dueDate: istDate(now, -3), raw: 'seed', createdAt: days(6) });
+    this.addEntry({ customerId: ids[0], intent: 'credit', amount: 220, items: [{ name: 'బియ్యం', en: 'rice', qty: 2, unit: 'కిలో', price: null }, { name: 'నూనె', en: 'oil', qty: 1, unit: 'లీటర్', price: null }], dueDate: istDate(now, -3), raw: 'seed', createdAt: days(6) });
     this.addEntry({ customerId: ids[0], intent: 'payment', amount: 100, raw: 'seed', createdAt: days(4) });
-    this.addEntry({ customerId: ids[1], intent: 'credit', amount: 450, dueDate: istDate(now, -1), raw: 'seed', createdAt: days(5) });
-    this.addEntry({ customerId: ids[2], intent: 'credit', amount: 80, dueDate: istDate(now, 5), raw: 'seed', createdAt: days(2) });
+    this.addEntry({ customerId: ids[1], intent: 'credit', amount: 450, items: [{ name: 'కందిపప్పు', en: 'toor dal', qty: 2, unit: 'కిలో', price: null }, { name: 'చక్కెర', en: 'sugar', qty: 1, unit: 'కిలో', price: null }, { name: 'సబ్బు', en: 'soap', qty: 3, unit: '', price: null }], dueDate: istDate(now, -1), raw: 'seed', createdAt: days(5) });
+    this.addEntry({ customerId: ids[2], intent: 'credit', amount: 80, items: [{ name: 'పాలు', en: 'milk', qty: 2, unit: 'ప్యాకెట్', price: null }], dueDate: istDate(now, 5), raw: 'seed', createdAt: days(2) });
     this.addEntry({ customerId: ids[4], intent: 'credit', amount: 300, raw: 'seed', createdAt: days(9) });
     this.addEntry({ customerId: ids[4], intent: 'payment', amount: 300, raw: 'seed', createdAt: days(3) });
     this.save();
@@ -98,7 +99,30 @@ class Store {
     return entry;
   }
 
+  getEntry(id) { return this.data.entries.find((e) => e.id === Number(id)) || null; }
+
+  /** Keep the shopkeeper's own recording with the entry: proof if a customer disputes it. */
+  saveAudio(entryId, buffer, mimeType) {
+    const entry = this.getEntry(entryId);
+    if (!entry) return null;
+    const ext = /mp4|m4a|aac/.test(mimeType) ? 'm4a' : /ogg/.test(mimeType) ? 'ogg' : 'webm';
+    const file = `${entry.id}.${ext}`;
+    fs.writeFileSync(path.join(this.audioDir, file), buffer);
+    entry.audio = file;
+    this.save();
+    return entry;
+  }
+
+  audioPath(entryId) {
+    const entry = this.getEntry(entryId);
+    if (!entry || !entry.audio) return null;
+    const full = path.join(this.audioDir, path.basename(entry.audio));
+    return fs.existsSync(full) ? full : null;
+  }
+
   deleteEntry(id) {
+    const audio = this.audioPath(id);
+    if (audio) fs.rmSync(audio, { force: true });
     const before = this.data.entries.length;
     this.data.entries = this.data.entries.filter((e) => e.id !== Number(id));
     this.save();

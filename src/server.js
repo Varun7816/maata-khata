@@ -90,7 +90,18 @@ function saveEntry(pending) {
     source: pending.source || 'voice',
   });
   const balance = store.balance(customer.id);
-  return { entry, customer, balance, reply: replies.savedReply(entry, customer, balance) };
+  return { entry, customer, balance, reply: replies.savedReply(entry, customer, balance), receipt: receiptFor(entry, customer, balance) };
+}
+
+/** wa.me link to the customer's number (or a contact picker when no number is saved). */
+function whatsappLink(customer, message) {
+  const phone = customer.phone ? customer.phone.replace(/^\+/, '').replace(/^(\d{10})$/, '91$1') : '';
+  return `https://wa.me/${phone}?text=${encodeURIComponent(message)}`;
+}
+
+function receiptFor(entry, customer, balance) {
+  const message = replies.receiptMessage(entry, customer, balance, SHOP_NAME);
+  return { message, whatsapp: whatsappLink(customer, message) };
 }
 
 /** Decide what to say and what state the conversation is in. */
@@ -208,6 +219,27 @@ app.post('/api/entries', wrap(async (req, res) => {
   res.json({ state: 'saved', ...saved });
 }));
 
+// The shopkeeper's recording for an entry ("voice receipt").
+app.post('/api/entries/:id/audio', express.raw({ type: ['audio/*', 'application/octet-stream'], limit: '5mb' }), wrap(async (req, res) => {
+  if (!req.body || !req.body.length) return res.status(400).json({ error: 'no audio' });
+  const entry = store.saveAudio(req.params.id, req.body, req.get('content-type') || 'audio/webm');
+  if (!entry) return res.status(404).json({ error: 'entry not found' });
+  res.json({ ok: true, audio: entry.audio });
+}));
+
+app.get('/api/entries/:id/audio', (req, res) => {
+  const file = store.audioPath(req.params.id);
+  if (!file) return res.status(404).json({ error: 'no recording' });
+  res.sendFile(file);
+});
+
+app.get('/api/entries/:id/receipt', (req, res) => {
+  const entry = store.getEntry(req.params.id);
+  if (!entry) return res.status(404).json({ error: 'not found' });
+  const customer = store.getCustomer(entry.customerId);
+  res.json(receiptFor(entry, customer, store.balance(customer.id)));
+});
+
 app.delete('/api/entries/:id', wrap(async (req, res) => {
   res.json({ deleted: store.deleteEntry(req.params.id) });
 }));
@@ -221,7 +253,9 @@ app.get('/api/customers', (req, res) => res.json({ customers: store.customersWit
 app.get('/api/customers/:id', (req, res) => {
   const c = store.getCustomer(req.params.id);
   if (!c) return res.status(404).json({ error: 'not found' });
-  res.json({ customer: c, balance: store.balance(c.id), entries: store.entriesFor(c.id) });
+  const entries = store.entriesFor(c.id);
+  const statement = replies.statementMessage(c, entries, SHOP_NAME);
+  res.json({ customer: c, balance: store.balance(c.id), entries, statement: { message: statement, whatsapp: whatsappLink(c, statement) } });
 });
 
 app.patch('/api/customers/:id', (req, res) => {
@@ -233,8 +267,7 @@ app.patch('/api/customers/:id', (req, res) => {
 app.get('/api/reminders', (req, res) => {
   const list = store.overdue().map((c) => {
     const message = replies.reminderMessage(c, SHOP_NAME);
-    const phone = c.phone ? c.phone.replace(/^\+/, '').replace(/^(\d{10})$/, '91$1') : '';
-    return { ...c, message, whatsapp: `https://wa.me/${phone}?text=${encodeURIComponent(message)}` };
+    return { ...c, message, whatsapp: whatsappLink(c, message) };
   });
   res.json({ reminders: list });
 });

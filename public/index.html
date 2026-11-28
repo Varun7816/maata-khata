@@ -3,104 +3,121 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0f3d2e">
-  <title>మాట ఖాతా · Maata Khata</title>
+  <meta name="theme-color" content="#8e1d1d">
+  <title>మాట ఖాతా – Maata Khata</title>
   <link rel="manifest" href="manifest.json">
+  <link rel="preload" href="fonts/ramabhadra-telugu-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <header class="top">
-    <div>
-      <div class="brand">మాట ఖాతా <span>Maata Khata</span></div>
-      <div class="shop" id="shopName">…</div>
+  <header class="cover">
+    <div class="cover-text">
+      <h1 class="brand">మాట ఖాతా</h1>
+      <p class="shop" id="shopName"></p>
     </div>
-    <span class="badge" id="modeBadge" title="">…</span>
+    <span class="mode" id="modeBadge"></span>
   </header>
 
-  <main>
+  <main class="page">
     <!-- HOME -->
-    <section class="view active" id="view-home">
-      <div class="totals">
-        <div class="total credit"><small>ఈరోజు అప్పు · Credit today</small><b id="tCredit">₹0</b></div>
-        <div class="total paid"><small>ఈరోజు వచ్చింది · Received</small><b id="tReceived">₹0</b></div>
+    <section class="view active" id="view-home" aria-label="హోమ్">
+      <div class="day-line">
+        <div class="day-fig credit">
+          <span class="lbl">ఈరోజు అప్పు <small>credit today</small></span>
+          <b id="tCredit">₹0</b>
+        </div>
+        <div class="day-fig paid">
+          <span class="lbl">ఈరోజు జమ <small>received today</small></span>
+          <b id="tReceived">₹0</b>
+        </div>
       </div>
 
-      <div class="conversation" aria-live="polite">
-        <p class="heard" id="heard">మైక్ నొక్కి తెలుగులో మాట్లాడండి<br><small>Tap the mic (or hold it) and speak in Telugu</small></p>
+      <div class="talk" aria-live="polite">
+        <p class="heard" id="heard">మైక్ నొక్కి తెలుగులో మాట్లాడండి<small>Tap the mic, or hold it, and speak in Telugu</small></p>
+
         <div class="reply hidden" id="replyBox">
           <p class="te" id="replyTe"></p>
           <p class="en" id="replyEn"></p>
           <div class="options" id="options"></div>
         </div>
 
-        <div class="card confirm hidden" id="confirmCard">
-          <div class="row"><span>కస్టమర్</span><b id="cName"></b></div>
-          <div class="row"><span>రకం</span><b id="cType"></b></div>
-          <div class="row amount"><span>మొత్తం</span><b id="cAmount"></b></div>
-          <div class="row" id="cItemsRow"><span>సరుకు</span><b id="cItems"></b></div>
-          <div class="row" id="cDueRow"><span>ఎప్పటికి</span><b id="cDue"></b></div>
-          <div class="actions">
-            <button class="no" id="btnNo" aria-label="Cancel">✗ <small>కాదు</small></button>
-            <button class="yes" id="btnYes" aria-label="Save">✓ <small>సరే</small></button>
+        <article class="slip hidden" id="confirmCard" aria-label="Entry to confirm">
+          <div class="slip-row"><span>కస్టమర్</span><b id="cName"></b></div>
+          <div class="slip-row"><span>రకం</span><b id="cType"></b></div>
+          <ul class="slip-items" id="cItems"></ul>
+          <div class="slip-row" id="cDueRow"><span>ఇవ్వవలసిన రోజు</span><b id="cDue"></b></div>
+          <div class="slip-total"><span>మొత్తం</span><b id="cAmount"></b></div>
+          <div class="slip-actions">
+            <button class="btn-no" id="btnNo">కాదు<small>change</small></button>
+            <button class="btn-yes" id="btnYes">సరే, సేవ్ చేయి<small>save</small></button>
           </div>
-        </div>
+        </article>
 
-        <div class="card data hidden" id="dataCard"></div>
+        <article class="slip saved hidden" id="savedCard" aria-label="Saved entry">
+          <div class="stamp" id="stamp" aria-hidden="true"></div>
+          <p class="saved-line" id="savedLine"></p>
+          <a class="btn-wa" id="receiptLink" target="_blank" rel="noopener">కస్టమర్‌కి WhatsApp రసీదు పంపండి<small>Send receipt to customer</small></a>
+        </article>
+
+        <div class="answer hidden" id="dataCard"></div>
       </div>
 
-      <button class="mic" id="mic" aria-label="Hold to speak">
-        <span class="ring"></span>
+      <button class="mic" id="mic" aria-label="Speak">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2Z"/></svg>
         <span class="label" id="micLabel">మాట్లాడండి</span>
       </button>
 
-      <form class="type-instead" id="typeForm" autocomplete="off">
-        <input id="typeInput" placeholder="లేదా టైప్ చేయండి · or type: Ramesh 120 appu repu istadu" aria-label="Type a sentence">
-        <button type="submit">→</button>
+      <form class="type-in" id="typeForm" autocomplete="off">
+        <label for="typeInput" class="sr">Type a sentence</label>
+        <input id="typeInput" placeholder="లేదా టైప్ చేయండి: Ramesh biyyam 120 appu">
+        <button type="submit">రాయి</button>
       </form>
 
-      <div class="card manual hidden" id="manualCard">
-        <h3>చేతితో నమోదు · Enter by hand</h3>
+      <div class="manual hidden" id="manualCard">
+        <h3>చేతితో రాయండి <small>Enter by hand</small></h3>
         <div class="chips" id="manualCustomers"></div>
-        <input id="manualAmount" inputmode="numeric" pattern="[0-9]*" placeholder="₹ మొత్తం · amount">
-        <div class="actions">
-          <button class="credit-btn" data-intent="credit">అప్పు · Credit</button>
-          <button class="paid-btn" data-intent="payment">ఇచ్చారు · Paid</button>
+        <input id="manualAmount" inputmode="numeric" pattern="[0-9]*" placeholder="₹ మొత్తం">
+        <div class="slip-actions">
+          <button class="btn-credit" data-intent="credit">అప్పు</button>
+          <button class="btn-paid" data-intent="payment">జమ</button>
         </div>
       </div>
 
-      <h2>చివరి నమోదులు · Recent</h2>
-      <ul class="list" id="recent"></ul>
+      <h2 class="ledger-head">ఖాతా పుస్తకం <small>latest entries</small></h2>
+      <ol class="ledger" id="recent"></ol>
     </section>
 
     <!-- CUSTOMERS -->
-    <section class="view" id="view-customers">
-      <input class="search" id="search" placeholder="వెతకండి · Search">
-      <ul class="list" id="customers"></ul>
-      <a class="export" href="/api/export.csv">CSV ఎగుమతి · Export CSV</a>
+    <section class="view" id="view-customers" aria-label="కస్టమర్లు">
+      <input class="search" id="search" placeholder="పేరు వెతకండి / search name">
+      <ol class="ledger people" id="customers"></ol>
+      <a class="export" href="/api/export.csv">మొత్తం ఖాతా CSV గా డౌన్‌లోడ్ చేయండి</a>
     </section>
 
     <!-- REMINDERS -->
-    <section class="view" id="view-reminders">
-      <p class="hint">గడువు దాటిన బాకీలు. పంపే ముందు మీరు చూసి నొక్కాలి.<br><small>Overdue credit. Nothing is sent until you tap.</small></p>
-      <ul class="list" id="reminders"></ul>
+    <section class="view" id="view-reminders" aria-label="రిమైండర్లు">
+      <p class="note">గడువు దాటిన బాకీలు. మీరు నొక్కే వరకు ఏదీ పంపబడదు.<small>Overdue credit. Nothing is sent until you tap.</small></p>
+      <ol class="ledger" id="reminders"></ol>
     </section>
   </main>
 
   <dialog id="customerDialog">
     <form method="dialog" class="dlg">
-      <h3 id="dName"></h3>
-      <p class="big" id="dBalance"></p>
-      <label>ఫోన్ · Phone <input id="dPhone" inputmode="tel" placeholder="98xxxxxxxx"></label>
-      <ul class="list small" id="dEntries"></ul>
-      <div class="actions"><button value="close">మూసివేయి · Close</button></div>
+      <div class="dlg-head">
+        <h3 id="dName"></h3>
+        <p class="dlg-bal" id="dBalance"></p>
+      </div>
+      <label class="phone">ఫోన్ నంబర్ <small>phone, for WhatsApp</small><input id="dPhone" inputmode="tel" placeholder="98xxxxxxxx"></label>
+      <a class="btn-wa" id="dStatement" target="_blank" rel="noopener">పూర్తి ఖాతా WhatsApp లో పంపండి<small>Send full statement</small></a>
+      <ol class="ledger compact" id="dEntries"></ol>
+      <button class="btn-close" value="close">మూసివేయి</button>
     </form>
   </dialog>
 
-  <nav class="tabs">
-    <button class="active" data-view="home">🏠<span>హోమ్</span></button>
-    <button data-view="customers">👥<span>కస్టమర్లు</span></button>
-    <button data-view="reminders">🔔<span>రిమైండర్లు</span><i id="remCount" class="hidden"></i></button>
+  <nav class="tabs" aria-label="Sections">
+    <button class="active" data-view="home">హోమ్<small>home</small></button>
+    <button data-view="customers">కస్టమర్లు<small>customers</small></button>
+    <button data-view="reminders">రిమైండర్లు<small>reminders</small><i id="remCount" class="hidden"></i></button>
   </nav>
 
   <script src="app.js"></script>

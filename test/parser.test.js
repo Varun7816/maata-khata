@@ -12,7 +12,7 @@ test('Telugu script credit sentence', () => {
   assert.equal(r.customer.name, 'రమేష్');
   assert.equal(r.amount, 120);
   assert.equal(r.dueDate, '2026-11-29');
-  assert.deepEqual(r.items, [{ qty: 2, unit: 'కిలోల', name: 'బియ్యం' }]);
+  assert.deepEqual(r.items, [{ name: 'బియ్యం', en: 'rice', qty: 2, unit: 'కిలోల', price: null }]);
 });
 
 test('romanised Telugu matches a Telugu-script customer', () => {
@@ -79,4 +79,22 @@ test('clipped "రేప్" from browser speech still means tomorrow', () => {
   assert.equal(r.intent, 'credit');
   assert.equal(r.amount, 120);
   assert.equal(r.dueDate, '2026-11-29');
+});
+
+test('several items in one sentence', () => {
+  const r = parse('Ramesh rendu kilo biyyam, oka litre nune, rendu sabbulu teeskunnadu, mottam 270 rupayalu', ctx);
+  assert.equal(r.amount, 270);
+  assert.deepEqual(r.items.map((i) => [i.en, i.qty]), [['rice', 2], ['oil', 1], ['soap', 2]]);
+});
+
+test('per-item prices add up to the amount', () => {
+  const r = parse('Suresh biyyam 120 nune 150 appu', ctx);
+  assert.deepEqual(r.items.map((i) => [i.en, i.price]), [['rice', 120], ['oil', 150]]);
+  assert.equal(r.amount, 270);
+});
+
+test('items without quantity, total in rupees', () => {
+  const r = parse('లక్ష్మి పాలు పెరుగు 60 రూపాయలు అప్పు', ctx);
+  assert.equal(r.amount, 60);
+  assert.deepEqual(r.items.map((i) => i.en), ['milk', 'curd']);
 });

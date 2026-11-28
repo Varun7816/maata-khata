@@ -11,6 +11,20 @@ const SLOW_SHARE = 0.25; // sold under a quarter of what was bought in 30 days
 const THIN_MARGIN = 0.05; // under 5% profit
 
 const keyOf = (item) => item.en || norm(item.name);
+const EPS = 1e-9;
+const round3 = (n) => Math.round(n * 1000) / 1000;
+
+/**
+ * A sale's quantity in the unit the stock is kept in: 500 గ్రాములు of rice kept in కిలో is 0.5,
+ * and one డజను of eggs kept loose is 12. Units that don't convert are left as said.
+ */
+function inStockUnit(qty, saleUnit, stockUnit) {
+  if (!saleUnit || saleUnit === stockUnit) return qty;
+  if (saleUnit === 'గ్రాములు' && stockUnit === 'కిలో') return qty / 1000;
+  if (saleUnit === 'కిలో' && stockUnit === 'గ్రాములు') return qty * 1000;
+  if (saleUnit === 'డజను' && stockUnit !== 'డజను') return qty * 12;
+  return qty;
+}
 
 /** Group stock-ins and sales by product. */
 function collect(stockIns, entries) {
@@ -34,7 +48,7 @@ function collect(stockIns, entries) {
       // What the item actually sold for: its own price, or its share of the entry when it is the only item.
       const named = (e.items || []).filter((i) => i.name);
       const price = item.price || (named.length === 1 ? e.amount : null);
-      get(item).sales.push({ qty: item.qty || 1, at: e.createdAt, price });
+      get(item).sales.push({ qty: item.qty || 1, unit: item.unit || '', at: e.createdAt, price });
     }
   }
   return [...products.values()];
@@ -45,46 +59,48 @@ function analyse(p, now) {
   const today = now.toISOString().slice(0, 10);
   const batches = [...p.batches].sort((a, b) => a.at.localeCompare(b.at));
   const bought = batches.reduce((s, b) => s + b.qty, 0);
-  const soldTotal = p.sales.reduce((s, x) => s + x.qty, 0);
+  const firstIn = batches[0] ? new Date(batches[0].at) : null;
+  // Every sale in the stock's own unit, oldest first.
+  const sales = p.sales
+    .map((x) => ({ ...x, qty: inStockUnit(x.qty, x.unit, p.unit) }))
+    .sort((a, b) => a.at.localeCompare(b.at));
+  // Sales from before the first stock-in came out of goods that were never recorded,
+  // so they don't use up stock that arrived later.
+  const counted = firstIn ? sales.filter((x) => new Date(x.at) >= firstIn) : [];
 
-  // First in, first out: use up the oldest batches first.
-  let toConsume = soldTotal;
-  const remaining = [];
-  for (const b of batches) {
-    const used = Math.min(b.qty, toConsume);
-    toConsume -= used;
-    if (b.qty - used > 0) remaining.push({ ...b, left: b.qty - used });
+  // First in, first out, in fractions too: half a kilo uses half a kilo of the oldest batch.
+  // Along the way, money from sales in the last 30 days: what it sold for, and the profit over what it cost.
+  const left = batches.map((b) => b.qty);
+  let bi = 0;
+  let revenue30 = 0;
+  let profit30 = 0;
+  for (const sale of counted) {
+    const recent = now - new Date(sale.at) <= 30 * DAY;
+    let q = sale.qty;
+    while (q > EPS) {
+      const inStock = bi < batches.length;
+      const b = inStock ? batches[bi] : batches[batches.length - 1]; // sold more than recorded: price it like the last batch
+      const take = inStock ? Math.min(q, left[bi]) : q;
+      if (recent) {
+        const unitSell = sale.price ? sale.price / sale.qty : b.sell;
+        if (unitSell) revenue30 += take * unitSell;
+        // Profit only where both prices are known; an unknown cost is not counted as all profit.
+        if (unitSell && b.cost) profit30 += take * (unitSell - b.cost);
+      }
+      q -= take;
+      if (inStock) { left[bi] -= take; if (left[bi] <= EPS) bi += 1; }
+    }
   }
-  const qty = remaining.reduce((s, b) => s + b.left, 0);
+  const remaining = batches.map((b, i) => ({ ...b, left: round3(left[i]) })).filter((b) => b.left > EPS);
+  const qty = round3(remaining.reduce((s, b) => s + b.left, 0));
   const latest = batches[batches.length - 1] || {};
   const cost = latest.cost ?? null;
   const sell = latest.sell ?? null;
   const invested = remaining.reduce((s, b) => s + b.left * (b.cost || 0), 0);
   const worth = remaining.reduce((s, b) => s + b.left * (b.sell || b.cost || 0), 0);
 
-  const since = (days) => p.sales.filter((x) => now - new Date(x.at) <= days * DAY).reduce((s, x) => s + x.qty, 0);
+  const since = (days) => round3(sales.filter((x) => now - new Date(x.at) <= days * DAY).reduce((s, x) => s + x.qty, 0));
   const sold30 = since(30);
-  // Money made from this item in the last 30 days: what it sold for minus what it cost (first in, first out).
-  let revenue30 = 0;
-  let profit30 = 0;
-  {
-    let consumed = 0;
-    // The batch the n-th unit ever sold came from (first in, first out).
-    const batchAt = (unitIndex) => {
-      let n = unitIndex;
-      for (const b of batches) { if (n < b.qty) return b; n -= b.qty; }
-      return batches[batches.length - 1] || {};
-    };
-    for (const sale of [...p.sales].sort((a, b) => a.at.localeCompare(b.at))) {
-      const recent = now - new Date(sale.at) <= 30 * DAY;
-      for (let k = 0; k < sale.qty; k++) {
-        const b = batchAt(consumed);
-        const unitSell = sale.price ? sale.price / sale.qty : (b.sell || 0);
-        if (recent) { revenue30 += unitSell; profit30 += unitSell - (b.cost || 0); }
-        consumed += 1;
-      }
-    }
-  }
   const sold7 = since(7);
   const perDay = sold30 / 30;
   const daysLeft = perDay > 0 ? qty / perDay : null;
@@ -92,7 +108,6 @@ function analyse(p, now) {
   const nextExpiry = expiries[0] || null;
   const expiresInDays = nextExpiry ? Math.round((Date.parse(nextExpiry) - Date.parse(today)) / DAY) : null;
   const margin = cost && sell ? (sell - cost) / sell : null;
-  const firstIn = batches[0] ? new Date(batches[0].at) : null;
   const ageDays = firstIn ? Math.round((now - firstIn) / DAY) : null;
 
   const flags = [];

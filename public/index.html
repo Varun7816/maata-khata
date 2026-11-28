@@ -80,8 +80,8 @@
         </div>
       </div>
 
-      <h2 class="section-title">ఇటీవలి నమోదులు <small>recent entries</small></h2>
-      <ol class="list" id="recent"></ol>
+      <h2 class="section-title">ఇటీవలి నమోదులు <small>tap for details</small></h2>
+      <ol class="list tappable" id="recent"></ol>
     </section>
 
     <!-- CUSTOMERS -->
@@ -104,6 +104,12 @@
         <span>కొత్త సరుకు వచ్చిందా? చెప్పండి<small>“50 కిలోల బియ్యం కొన్నాను, కిలో 40 కి, 48 కి అమ్ముతాను, expiry మార్చి”</small></span>
       </button>
 
+      <form class="type-in stock-type" id="stockTypeForm" autocomplete="off">
+        <label for="stockTypeInput" class="sr">Type new stock</label>
+        <input id="stockTypeInput" placeholder="లేదా టైప్ చేయండి: 20 kilo pappu konnanu 110 ki, 130 ki ammutanu">
+        <button type="submit">రాయి</button>
+      </form>
+
       <div class="alerts" id="alerts"></div>
 
       <h2 class="section-title">ఎక్కువ అమ్ముడయ్యేవి <small>top 10, last 30 days</small></h2>
@@ -120,6 +126,22 @@
     </section>
   </main>
 
+  <dialog id="entryDialog" class="sheet" aria-labelledby="eName">
+    <form method="dialog" class="dlg">
+      <div class="dlg-head">
+        <h3 id="eName"></h3>
+        <p class="dlg-bal" id="eAmount"></p>
+      </div>
+      <div class="details" id="eDetails"></div>
+      <div class="sheet-actions">
+        <button type="button" class="act" id="ePlay">▶ రికార్డింగ్ వినండి<small>play what was said</small></button>
+        <a class="btn-wa" id="eReceipt" target="_blank" rel="noopener">WhatsApp రసీదు పంపండి<small>send receipt to customer</small></a>
+        <button type="button" class="act danger" id="eDelete">ఈ నమోదు తీసివేయండి<small>remove this entry</small></button>
+      </div>
+      <button class="btn-close" value="close">మూసివేయి</button>
+    </form>
+  </dialog>
+
   <dialog id="customerDialog">
     <form method="dialog" class="dlg">
       <div class="dlg-head">
@@ -128,7 +150,7 @@
       </div>
       <label class="phone">ఫోన్ నంబర్ <small>phone, for WhatsApp</small><input id="dPhone" inputmode="tel" placeholder="98xxxxxxxx"></label>
       <a class="btn-wa" id="dStatement" target="_blank" rel="noopener">పూర్తి ఖాతా WhatsApp లో పంపండి<small>Send full statement</small></a>
-      <ol class="list" id="dEntries"></ol>
+      <ol class="list tappable" id="dEntries"></ol>
       <button class="btn-close" value="close">మూసివేయి</button>
     </form>
   </dialog>

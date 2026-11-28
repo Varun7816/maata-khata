@@ -214,7 +214,7 @@ small { display: block; font-size: .75rem; color: var(--muted); font-weight: 400
 @media (max-width: 560px) {
   dialog.sheet { margin: auto 0 0; width: 100%; max-width: 100%; border-radius: 20px 20px 0 0; }
 }
-.wa-sm { flex: none; background: var(--paid-soft); color: var(--paid); font-weight: 600; text-decoration: none; font-size: .85rem; border-radius: 999px; padding: 8px 14px; }
+.wa-sm { display: inline-flex; align-items: center; gap: 6px; flex: none; background: var(--paid-soft); color: var(--paid); font-weight: 600; text-decoration: none; font-size: .85rem; border-radius: 999px; padding: 8px 14px; }
 .export { display: block; text-align: center; margin: 18px 0; color: var(--muted); font-size: .9rem; }
 
 /* ---------- Stock ---------- */
@@ -303,3 +303,8 @@ dialog .btn-wa { margin-bottom: 12px; }
   .stamp.thump, .mic.listening { animation: none; }
   .mic { transition: none; }
 }
+
+/* WhatsApp mark on send buttons */
+.wa-ico { width: 1.15em; height: 1.15em; flex: none; vertical-align: -0.2em; }
+.wa-sm .wa-ico { color: #25D366; }
+.btn-wa .wa-ico { color: #25D366; width: 1.4em; height: 1.4em; margin-bottom: 4px; }

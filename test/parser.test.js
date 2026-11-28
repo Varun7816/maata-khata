@@ -73,3 +73,10 @@ test('transliteration', () => {
   assert.equal(transliterate('రమేష్'), 'ramesh');
   assert.equal(transliterate('రెండు'), 'rendu');
 });
+
+test('clipped "రేప్" from browser speech still means tomorrow', () => {
+  const r = parse('రమేష్ 120 రూపాయల అప్పు రేప్ ఇస్తాడు', ctx);
+  assert.equal(r.intent, 'credit');
+  assert.equal(r.amount, 120);
+  assert.equal(r.dueDate, '2026-11-29');
+});

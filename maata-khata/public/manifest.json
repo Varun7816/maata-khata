@@ -1,0 +1,9 @@
+{
+  "name": "Maata Khata",
+  "short_name": "మాట ఖాతా",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fbf7ef",
+  "theme_color": "#0f3d2e",
+  "lang": "te"
+}

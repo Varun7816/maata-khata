@@ -99,6 +99,10 @@ function tokenize(text) {
 // Telugu, romanised Telugu and English number words, all keyed by their normalised form.
 // Spellings are written naturally here and normalised once at load time.
 const UNIT_SPELLINGS = {
+  // Fractions, as quantities are said at the counter: "అర కిలో", "పావు కిలో".
+  0.25: ['pavu', 'paavu', 'పావు', 'quarter', 'paav'],
+  0.5: ['ara', 'అర', 'half', 'aadha', 'adha'],
+  0.75: ['muppavu', 'ముప్పావు', 'threequarter'],
   1: ['okati', 'oka', 'one', 'ek', 'ఒకటి', 'ఒక'],
   2: ['rendu', 'two', 'do', 'రెండు'],
   3: ['moodu', 'three', 'teen', 'మూడు'],

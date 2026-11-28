@@ -159,9 +159,10 @@ function findAmountAndItems(tokens) {
       const q = numEndingAt(i - 1);
       if (q) { entry.qty = q.value; entry.unit = unitName(before); usedNum.add(q); }
     } else {
-      // A bare count before an item ("rendu sabbulu"); bigger numbers are prices of the item before.
+      // A number right before an item is how many ("32 gudlu", "rendu sabbulu").
+      // (A number already taken as the previous item's price is skipped.)
       const q = numEndingAt(i);
-      if (q && !usedNum.has(q) && q.value <= 12) { entry.qty = q.value; usedNum.add(q); }
+      if (q && !usedNum.has(q)) { entry.qty = q.value; usedNum.add(q); }
     }
     // A number right after the item (and not a quantity of the next item) is its price.
     // Not when rupees follow: "60 rupayalu" after the last item is the total.

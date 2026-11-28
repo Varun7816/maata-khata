@@ -153,3 +153,11 @@ test('payments and cash sales record Cash or UPI', () => {
   assert.equal(parse('rendu kilolu biyyam ammanu 96 rupayalu gpay', ctx).method, 'upi');
   assert.equal(parse('Ramesh 120 appu', ctx).method, undefined);
 });
+
+test('a number right before an item is the quantity, not the price', () => {
+  const r = parse('నూతన్ 32 గుడ్లు కొన్నాడు', ctx);
+  assert.equal(r.intent, 'credit');
+  assert.equal(r.newCustomerName, 'నూతన్');
+  assert.deepEqual(r.items.map((i) => [i.en, i.qty]), [['eggs', 32]]);
+  assert.equal(r.amount, null); // no price said: the server fills it from stock
+});

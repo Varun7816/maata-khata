@@ -89,6 +89,9 @@ function clarifyReply(r) {
   if (r.missing.includes('qty')) return { te: 'ఎంత వచ్చింది? ఉదా: 50 కిలోలు.', en: 'How much came in? For example: 50 kilo.' };
   if (r.missing.includes('customer')) return { te: 'ఎవరికి? లేక నగదు అమ్మకమా?', en: 'For which customer, or was it a cash sale?' };
   if (r.missing.includes('amount')) return { te: 'ఎంత రూపాయలు?', en: 'How many rupees?' };
+  if (r.missing.includes('paytype')) {
+    return { te: 'అప్పా, లేక డబ్బు ఇచ్చాడా?', en: 'On credit (appu), or did they pay now?' };
+  }
   if (r.missing.includes('intent')) {
     return { te: 'అప్పా, లేక డబ్బు ఇచ్చారా?', en: 'Is this credit, or did they pay?' };
   }

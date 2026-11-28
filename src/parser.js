@@ -491,7 +491,11 @@ function parse(text, ctx = {}) {
 
   if (paid && !took && !willPay) result.intent = 'payment';
   else if (paid && took && !willPay && !creditWord) result.intent = 'cash_sale';
-  else if (took || willPay || creditWord) result.intent = 'credit';
+  else if (took || willPay || creditWord) {
+    result.intent = 'credit';
+    // "konnadu"/"teeskunnadu" alone doesn't say whether they paid: ask, don't assume appu.
+    if (!willPay && !creditWord) result.askPayType = true;
+  }
   else if (amount !== null && (result.customer || result.customerOptions.length)) result.intent = 'credit';
 
   // "rendu kilolu biyyam ammanu, 80 rupayalu": a cash sale to a walk-in customer, no name needed.
@@ -509,6 +513,7 @@ function parse(text, ctx = {}) {
 
   if (result.intent === 'unknown') result.missing.push('intent');
   if (result.amount === null) result.missing.push('amount');
+  if (result.askPayType && !result.walkIn) result.missing.push('paytype');
   if (!result.walkIn && !result.customer && !result.customerOptions.length && !result.newCustomerName) result.missing.push('customer');
 
   // Confidence: how much of the sentence we could pin down for certain.
@@ -539,6 +544,16 @@ function applyCorrection(pending, text, ctx = {}) {
   if (fresh.intent === 'confirm_yes' || fresh.intent === 'confirm_no') return { kind: fresh.intent };
   const updated = { ...pending };
   let changed = false;
+  // Answer to "appu, or did they pay?": appu -> credit; cash/UPI -> a paid sale.
+  if (pending.askPayType) {
+    if (fresh.intent === 'credit' && !fresh.askPayType) {
+      Object.assign(updated, { intent: 'credit', askPayType: false });
+      changed = true;
+    } else if (fresh.intent === 'payment' || fresh.intent === 'cash_sale' || tokens.some((t) => t.raw === 'నగదు' || t.n === 'nagadu' || t.n === 'cash')) {
+      Object.assign(updated, { intent: 'cash_sale', askPayType: false, method: fresh.method || 'cash', dueDate: null, dueLabel: null });
+      changed = true;
+    }
+  }
   // Repeating the new name ("Rajesh") after we asked "Ramesh or new Rajesh?" means the new one.
   if (pending.possibleNewName && fresh.possibleNewName && nameKey(fresh.possibleNewName) === nameKey(pending.possibleNewName)) {
     Object.assign(updated, { customer: null, customerOptions: [], possibleNewName: null, newCustomerName: pending.possibleNewName });
@@ -557,8 +572,14 @@ function applyCorrection(pending, text, ctx = {}) {
     changed = true;
   }
   if (!changed) return { kind: 'new', result: fresh };
+  if (changed && updated.askPayType === false) {
+    // the pay-type question is answered: don't let the generic rules below undo it
+  } else if (updated.askPayType && fresh.amount !== null && fresh.intent !== 'unknown') {
+    updated.askPayType = Boolean(fresh.askPayType);
+  }
   updated.missing = [];
   if (updated.intent === 'unknown') updated.missing.push('intent');
+  if (updated.askPayType) updated.missing.push('paytype');
   if (updated.amount === null) updated.missing.push('amount');
   if (!updated.customer && !updated.newCustomerName && !(updated.customerOptions || []).length) updated.missing.push('customer');
   return { kind: 'corrected', result: updated };

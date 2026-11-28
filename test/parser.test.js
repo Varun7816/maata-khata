@@ -174,3 +174,23 @@ test('any form of a unit counts: ప్యాకెట్ల, packets, litres', 
   assert.deepEqual(qty('Phani 5 bread packets konnadu'), [['bread', 5, '']]);
   assert.deepEqual(qty('Ramesh 2 litres nune teeskunnadu 270 rupayalu'), [['oil', 2, 'లీటర్']]);
 });
+
+test('"konnadu" alone asks whether it was credit or paid', () => {
+  const r = parse('ఫణి 5 బ్రెడ్ ప్యాకెట్లు కొన్నాడు', ctx);
+  assert.ok(r.missing.includes('paytype'));
+  const appu = applyCorrection(r, 'అప్పు', ctx).result;
+  assert.equal(appu.intent, 'credit');
+  assert.ok(!appu.missing.includes('paytype'));
+  const cash = applyCorrection(r, 'నగదు ఇచ్చాడు', ctx).result;
+  assert.equal(cash.intent, 'cash_sale');
+  assert.equal(cash.method, 'cash');
+  const upi = applyCorrection(r, 'UPI లో ఇచ్చాడు', ctx).result;
+  assert.equal(upi.intent, 'cash_sale');
+  assert.equal(upi.method, 'upi');
+});
+
+test('saying appu or paid in the sentence needs no question', () => {
+  assert.ok(!parse('ఫణి 5 బ్రెడ్ ప్యాకెట్లు అప్పు', ctx).missing.includes('paytype'));
+  assert.ok(!parse('ఫణి 5 బ్రెడ్ ప్యాకెట్లు కొన్నాడు, రేపు ఇస్తాడు', ctx).missing.includes('paytype'));
+  assert.equal(parse('ఫణి 5 బ్రెడ్ ప్యాకెట్లు కొన్నాడు, డబ్బు ఇచ్చేశాడు', ctx).intent, 'cash_sale');
+});

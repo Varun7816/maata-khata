@@ -120,11 +120,14 @@
     $('cType').textContent = 'కొత్త సరుకు';
     $('cItems').innerHTML = r.stock.map((x) => `<li><span>${esc(x.name)}</span><span>${x.qty} ${esc(x.unit || '')}</span></li>`).join('');
     const row = (k, v) => (v ? `<div class="slip-row sub"><span>${k}</span><b>${v}</b></div>` : '');
-    $('cExtra').innerHTML = row('కొన్న ధర', i.cost ? `${rupee(i.cost)} / ${esc(i.unit || 'ఒకటి')}` : '')
-      + row('అమ్మే ధర', i.sell ? `${rupee(i.sell)} / ${esc(i.unit || 'ఒకటి')}` : '')
+    // Prices and expiry always show, so it's clear what can still be said.
+    const ask = '<b class="todo">చెప్పలేదు</b>';
+    const slot = (k, v) => `<div class="slip-row sub"><span>${k}</span>${v ? `<b>${v}</b>` : ask}</div>`;
+    $('cExtra').innerHTML = slot('కొన్న ధర', i.cost ? `${rupee(i.cost)} / ${esc(i.unit || 'ఒకటి')}` : '')
+      + slot('అమ్మే ధర', i.sell ? `${rupee(i.sell)} / ${esc(i.unit || 'ఒకటి')}` : '')
       + row('లాభం', i.cost && i.sell ? `${Math.round(((i.sell - i.cost) / i.sell) * 100)}%` : '')
       + row('కొన్న తేదీ', new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }))
-      + row('గడువు (expiry)', fmtDate(i.expiry));
+      + slot('గడువు (expiry)', fmtDate(i.expiry));
     $('cDueRow').classList.add('hidden');
     $('cTotalLabel').textContent = 'పెట్టుబడి';
     $('cAmount').textContent = i.cost ? rupee(Math.round(i.cost * i.qty)) : '—';
@@ -372,7 +375,7 @@
         for (const v of buf) sum += ((v - 128) / 128) ** 2;
         if (Math.sqrt(sum / buf.length) > 0.04) { heardVoice = true; quietSince = 0; } else if (heardVoice) {
           quietSince = quietSince || Date.now();
-          if (Date.now() - quietSince > 1500) return stopListening();
+          if (Date.now() - quietSince > 2200) return stopListening();
         }
         requestAnimationFrame(tick);
       };
@@ -429,7 +432,14 @@
     recog = new SR();
     recog.lang = 'te-IN';
     recog.interimResults = true;
-    recog.continuous = false; // Chrome stops by itself when the person pauses
+    // Keep listening through natural pauses; stop after ~2 s of quiet (or 7 s if nothing was said).
+    recog.continuous = true;
+    let quietTimer = null;
+    const stopAfter = (ms) => {
+      clearTimeout(quietTimer);
+      quietTimer = setTimeout(() => { if (recog) recog.stop(); }, ms);
+    };
+    stopAfter(7000);
     finalText = '';
     interimText = '';
     recogError = null;
@@ -441,9 +451,11 @@
       }
       interimText = interim;
       setHeard(finalText + interim, true);
+      stopAfter(2200);
     };
     recog.onerror = (e) => { if (e.error !== 'aborted') recogError = e.error; };
     recog.onend = () => {
+      clearTimeout(quietTimer);
       active = false;
       listening(false);
       recog = null;

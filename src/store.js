@@ -5,6 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const { nameKey, transliterate } = require('./telugu');
 const { istDate } = require('./parser');
+const { inventoryReport, productStatus } = require('./inventory');
 
 const SEED_CUSTOMERS = [
   { name: 'రమేష్', phone: '' },
@@ -21,9 +22,11 @@ class Store {
     fs.mkdirSync(this.audioDir, { recursive: true });
     if (fs.existsSync(this.file)) {
       this.data = JSON.parse(fs.readFileSync(this.file, 'utf8'));
+      if (!this.data.stockIns) { this.data.stockIns = []; this.seedStock(); }
     } else {
-      this.data = { nextId: 1, customers: [], entries: [] };
+      this.data = { nextId: 1, customers: [], entries: [], stockIns: [] };
       this.seed();
+      this.seedStock();
     }
   }
 
@@ -40,6 +43,84 @@ class Store {
     this.addEntry({ customerId: ids[4], intent: 'payment', amount: 300, raw: 'seed', createdAt: days(3) });
     this.save();
   }
+
+  /** Sample stock and 3 weeks of walk-in sales, so the Stock screen has a story to tell. */
+  seedStock() {
+    const now = Date.now();
+    const ago = (d) => new Date(now - d * 86400000).toISOString();
+    const P = [
+      // Telugu, English, unit, bought, cost, sell, expiry in days, sold over 20 days
+      ['బియ్యం', 'rice', 'కిలో', 100, 40, 48, 200, 68],
+      ['నూనె', 'oil', 'లీటర్', 30, 120, 135, 150, 22],
+      ['పాలు', 'milk', 'ప్యాకెట్', 40, 25, 28, 2, 31],
+      ['చక్కెర', 'sugar', 'కిలో', 50, 38, 44, 240, 29],
+      ['కందిపప్పు', 'toor dal', 'కిలో', 40, 110, 130, 180, 24],
+      ['సబ్బు', 'soap', '', 48, 25, 32, 400, 20],
+      ['అగరబత్తి', 'agarbatti', 'ప్యాకెట్', 30, 18, 18.5, 500, 2],
+      ['మ్యాగీ', 'noodles', 'ప్యాకెట్', 24, 12, 14, 120, 24],
+      ['బ్రెడ్', 'bread', 'ప్యాకెట్', 20, 30, 40, 1, 15],
+      ['బిస్కెట్లు', 'biscuits', 'ప్యాకెట్', 60, 8, 10, 90, 41],
+      ['టీ పొడి', 'tea powder', 'ప్యాకెట్', 20, 90, 110, 300, 2],
+      ['గుడ్లు', 'eggs', '', 120, 5, 6.5, 12, 88],
+    ];
+    const walkIn = this.walkInCustomer();
+    P.forEach(([name, en, unit, qty, cost, sell, exp, sold], idx) => {
+      this.data.stockIns.push({
+        id: this.id(), name, en, unit, qty, cost, sell, expiry: istDate(new Date(), exp), raw: 'seed', createdAt: ago(21 - (idx % 3)),
+      });
+      // Spread the sales over the last 20 days in a few chunks.
+      let left = sold;
+      for (let d = 20; left > 0; d -= 3) {
+        const q = Math.min(left, Math.max(1, Math.round(sold / 6)));
+        left -= q;
+        this.data.entries.push({
+          id: this.id(), customerId: walkIn.id, intent: 'cash_sale', amount: Math.round(q * sell),
+          items: [{ name, en, qty: q, unit, price: Math.round(q * sell) }], dueDate: null, raw: 'seed', confidence: 1, source: 'seed',
+          createdAt: ago(Math.max(1, d) + idx / 24),
+        });
+      }
+    });
+    this.save();
+  }
+
+  /** Hidden customer for cash sales to people whose name we don't need. */
+  walkInCustomer() {
+    let c = this.data.customers.find((x) => x.walkIn);
+    if (!c) {
+      c = { id: this.id(), name: 'నగదు కస్టమర్', latin: 'walk-in', key: 'walk-in', phone: '', walkIn: true, createdAt: new Date().toISOString() };
+      this.data.customers.push(c);
+      this.save();
+    }
+    return c;
+  }
+
+  addStockIn({ name, en = '', qty, unit = '', cost = null, sell = null, expiry = null, raw = '' }) {
+    const q = Number(qty);
+    if (!name || !Number.isFinite(q) || q <= 0) throw new Error('Stock needs an item and a quantity');
+    const stockIn = {
+      id: this.id(), name, en, unit, qty: q,
+      cost: cost === null ? null : Number(cost), sell: sell === null ? null : Number(sell),
+      expiry, raw, createdAt: new Date().toISOString(),
+    };
+    this.data.stockIns.push(stockIn);
+    this.save();
+    return stockIn;
+  }
+
+  deleteStockIn(id) {
+    const before = this.data.stockIns.length;
+    this.data.stockIns = this.data.stockIns.filter((x) => x.id !== Number(id));
+    this.save();
+    return this.data.stockIns.length < before;
+  }
+
+  inventory(now = new Date()) {
+    const report = inventoryReport(this.data.stockIns, this.data.entries, now);
+    report.recentIn = [...this.data.stockIns].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 8);
+    return report;
+  }
+
+  product(item) { return productStatus(this.data.stockIns, this.data.entries, item); }
 
   save() {
     const tmp = `${this.file}.tmp`;
@@ -75,7 +156,8 @@ class Store {
 
   getCustomer(id) { return this.data.customers.find((c) => c.id === Number(id)) || null; }
 
-  customers() { return this.data.customers; }
+  /** Named customers (the hidden walk-in customer is left out of lists and name matching). */
+  customers() { return this.data.customers.filter((c) => !c.walkIn); }
 
   addEntry({ customerId, intent, amount, items = [], dueDate = null, raw = '', confidence = null, source = 'voice', createdAt }) {
     if (!['credit', 'payment', 'cash_sale'].includes(intent)) throw new Error(`Unknown entry type: ${intent}`);
@@ -152,7 +234,7 @@ class Store {
   }
 
   customersWithBalance() {
-    return this.data.customers
+    return this.customers()
       .map((c) => ({ ...c, balance: this.balance(c.id), lastEntry: this.entriesFor(c.id)[0] || null }))
       .sort((a, b) => b.balance - a.balance);
   }

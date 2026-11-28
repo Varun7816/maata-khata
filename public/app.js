@@ -19,6 +19,7 @@
     const d = new Date(iso);
     return `${d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}<br>${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`;
   };
+  const fmtDate = (iso) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
   const itemText = (i) => `${i.qty ? `${i.qty}${i.unit ? ` ${i.unit}` : ''} ` : ''}${i.name}`;
 
   async function api(path, opts = {}) {
@@ -83,27 +84,60 @@
   function showConfirm(r, unusual) {
     const card = $('confirmCard');
     if (!r) { card.classList.add('hidden'); return; }
-    $('cName').textContent = r.customer ? r.customer.name : `${r.newCustomerName} (కొత్త కస్టమర్)`;
+    $('cExtra').innerHTML = '';
+    if (r.intent === 'stock_in') return showStockConfirm(r);
+    $('cTotalLabel').textContent = 'మొత్తం';
+    $('cName').parentElement.classList.remove('hidden');
+    $('cName').textContent = r.walkIn ? 'నగదు కస్టమర్' : r.customer ? r.customer.name : `${r.newCustomerName} (కొత్త కస్టమర్)`;
     $('cType').textContent = TYPE_TE[r.intent] || r.intent;
     $('cAmount').textContent = rupee(r.amount);
     $('cAmount').parentElement.classList.toggle('unusual', !!unusual);
     const items = (r.items || []).filter((i) => i.name);
     $('cItems').innerHTML = items.map((i) => `<li><span>${esc(itemText(i))}</span><span>${i.price ? rupee(i.price) : ''}</span></li>`).join('');
     $('cDueRow').classList.toggle('hidden', !r.dueDate);
-    $('cDue').textContent = r.dueDate ? `${r.dueDate}${r.dueLabel ? ` (${r.dueLabel})` : ''}` : '';
+    $('cDue').textContent = r.dueDate ? `${fmtDate(r.dueDate)}${r.dueLabel ? ` (${r.dueLabel})` : ''}` : '';
     card.classList.remove('hidden');
+  }
+
+  /** New stock on the slip: what came in, buying and selling price, expiry and money put in. */
+  function showStockConfirm(r) {
+    const i = r.stock[0];
+    $('cName').parentElement.classList.add('hidden');
+    $('cType').textContent = 'కొత్త సరుకు';
+    $('cItems').innerHTML = r.stock.map((x) => `<li><span>${esc(x.name)}</span><span>${x.qty} ${esc(x.unit || '')}</span></li>`).join('');
+    const row = (k, v) => (v ? `<div class="slip-row sub"><span>${k}</span><b>${v}</b></div>` : '');
+    $('cExtra').innerHTML = row('కొన్న ధర', i.cost ? `${rupee(i.cost)} / ${esc(i.unit || 'ఒకటి')}` : '')
+      + row('అమ్మే ధర', i.sell ? `${rupee(i.sell)} / ${esc(i.unit || 'ఒకటి')}` : '')
+      + row('లాభం', i.cost && i.sell ? `${Math.round(((i.sell - i.cost) / i.sell) * 100)}%` : '')
+      + row('కొన్న తేదీ', new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }))
+      + row('గడువు (expiry)', fmtDate(i.expiry));
+    $('cDueRow').classList.add('hidden');
+    $('cTotalLabel').textContent = 'పెట్టుబడి';
+    $('cAmount').textContent = i.cost ? rupee(Math.round(i.cost * i.qty)) : '—';
+    $('cAmount').parentElement.classList.remove('unusual');
+    $('confirmCard').classList.remove('hidden');
   }
 
   function showSaved(resp) {
     const card = $('savedCard');
     if (!resp) { card.classList.add('hidden'); return; }
     const stamp = $('stamp');
-    stamp.textContent = resp.entry.intent === 'payment' ? 'జమ' : 'అప్పు';
-    stamp.className = `stamp ${resp.entry.intent}`;
+    const kind = resp.kind === 'stock' ? 'stock' : resp.entry.intent;
+    stamp.textContent = { stock: 'స్టాక్', payment: 'జమ', cash_sale: 'నగదు' }[kind] || 'అప్పు';
+    stamp.className = `stamp ${kind === 'stock' || kind === 'cash_sale' ? 'payment' : kind}`;
     void stamp.offsetWidth; // restart the animation
     stamp.classList.add('thump');
+    if (resp.kind === 'stock') {
+      void stamp.offsetWidth;
+      stamp.classList.add('thump');
+      $('savedLine').innerHTML = resp.products.map((p) => `<b>${esc(p.name)}</b> ఇప్పుడు ${p.qty} ${esc(p.unit || '')}<small>${esc(p.en || '')} in stock</small>`).join('');
+      $('receiptLink').classList.add('hidden');
+      card.classList.remove('hidden');
+      return;
+    }
     const items = (resp.entry.items || []).filter((i) => i.name).map(itemText).join(', ');
-    $('savedLine').innerHTML = `<b>${esc(resp.customer.name)}</b> ${rupee(resp.entry.amount)}${items ? `<br><small>${esc(items)}</small>` : ''}<small>మొత్తం బాకీ ${rupee(Math.max(resp.balance, 0))}</small>`;
+    const note = resp.stockNote ? `<small class="warn">${esc(resp.stockNote.te)}</small>` : '';
+    $('savedLine').innerHTML = `<b>${esc(resp.customer.name)}</b> ${rupee(resp.entry.amount)}${items ? `<br><small>${esc(items)}</small>` : ''}${resp.customer.walkIn ? '' : `<small>మొత్తం బాకీ ${rupee(Math.max(resp.balance, 0))}</small>`}${note}`;
     $('receiptLink').href = resp.receipt ? resp.receipt.whatsapp : '#';
     $('receiptLink').classList.toggle('hidden', !resp.receipt);
     card.classList.remove('hidden');
@@ -117,6 +151,11 @@
       html = `<h3>${esc(resp.data.customer.name)}: బాకీ ${rupee(resp.data.balance)}</h3><ol class="ledger compact">${resp.data.entries.map((e) => entryRow(e, { withName: false })).join('')}</ol>`;
     } else if (resp.data.list) {
       html = `<ol class="ledger people">${resp.data.list.map((c) => `<li><span class="who">${esc(c.name)}</span><span class="amt credit">${rupee(c.balance)}</span></li>`).join('')}</ol>`;
+    } else if (resp.data.stockList) {
+      html = resp.data.stockList.length ? `<ol class="ledger people">${resp.data.stockList.map((p) => `<li><span class="who">${esc(p.name)}</span><span class="n">${p.qty !== undefined && p.tracked ? `${p.qty} ${esc(p.unit || '')} మిగిలింది` : `${p.sold30} అమ్ముడైంది`}</span></li>`).join('')}</ol>` : '';
+    } else if ('product' in resp.data) {
+      const p = resp.data.product;
+      html = p ? `<h3>${esc(p.name)}: ${p.qty} ${esc(p.unit || '')}</h3><div class="row"><span>30 రోజుల్లో అమ్మింది</span><b>${p.sold30}</b></div>${p.nextExpiry ? `<div class="row"><span>గడువు</span><b>${fmtDate(p.nextExpiry)}</b></div>` : ''}${p.sell ? `<div class="row"><span>అమ్మే ధర</span><b>${rupee(p.sell)}</b></div>` : ''}` : '';
     } else if (resp.data.totals) {
       const t = resp.data.totals;
       html = `<div class="row"><span>అప్పు</span><b>${rupee(t.credit)}</b></div><div class="row"><span>జమ</span><b>${rupee(t.received)}</b></div><div class="row"><span>నగదు అమ్మకం</span><b>${rupee(t.cashSales)}</b></div>`;
@@ -170,7 +209,7 @@
         showReply(null);
         showSaved(resp);
         chime(true);
-        attachRecording(resp.entry.id).finally(refresh);
+        if (resp.entry) attachRecording(resp.entry.id).finally(refresh); else { state.entryAudio = null; refresh(); }
         break;
       case 'cancelled':
         showConfirm(null);
@@ -378,7 +417,7 @@
   mic.addEventListener('contextmenu', (e) => e.preventDefault());
   // Laptop: Space works like the mic button.
   document.addEventListener('keydown', (e) => {
-    if (e.code === 'Space' && !e.repeat && !['INPUT', 'BUTTON', 'A'].includes(document.activeElement.tagName)) micDown(e);
+    if (e.code === 'Space' && !e.repeat && !['INPUT', 'BUTTON', 'A'].includes(document.activeElement.tagName) && $('view-home').classList.contains('active')) micDown(e);
   });
   document.addEventListener('keyup', (e) => {
     if (e.code === 'Space' && !['INPUT', 'BUTTON', 'A'].includes(document.activeElement.tagName)) micUp();
@@ -428,9 +467,7 @@
 
   // ---------- Tabs and lists ----------
   document.querySelectorAll('.tabs button').forEach((b) => b.addEventListener('click', () => {
-    document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('active', x === b));
-    document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${b.dataset.view}`));
-    window.scrollTo(0, 0);
+    showView(b.dataset.view);
     refresh();
   }));
 
@@ -465,7 +502,8 @@
   });
 
   async function refresh() {
-    const [summary, customers, reminders] = await Promise.all([api('/api/summary'), api('/api/customers'), api('/api/reminders')]);
+    const [summary, customers, reminders, stock] = await Promise.all([api('/api/summary'), api('/api/customers'), api('/api/reminders'), api('/api/stock')]);
+    renderStock(stock);
     $('tCredit').textContent = rupee(summary.totals.credit);
     $('tReceived').textContent = rupee(summary.totals.received);
     $('recent').innerHTML = summary.recent.map((e) => entryRow(e)).join('') || '<li><span class="empty">ఇంకా నమోదులు లేవు. మైక్ నొక్కి మొదలుపెట్టండి.</span></li>';
@@ -477,6 +515,49 @@
     $('reminders').innerHTML = rem.map((c) => `<li><div class="when">${c.daysLate} రోజులు<br>ఆలస్యం</div><div><div class="who">${esc(c.name)}</div><div class="items">${rupee(c.balance)} బాకీ${c.phone ? '' : ', ఫోన్ నంబర్ లేదు'}</div></div><a class="wa-sm" href="${esc(c.whatsapp)}" target="_blank" rel="noopener">WhatsApp</a></li>`).join('')
       || '<li><span class="empty">గడువు దాటిన బాకీలు లేవు.</span></li>';
   }
+
+  // ---------- Stock screen ----------
+  const qtyText = (p) => `${p.qty} ${esc(p.unit || '')}`.trim();
+  function alertBlock(cls, title, sub, rows) {
+    if (!rows.length) return '';
+    return `<section class="alert ${cls}"><h3>${title}<small>${sub}</small></h3><ul>${rows.join('')}</ul></section>`;
+  }
+  function renderStock(r) {
+    $('sInvested').textContent = rupee(r.totals.invested);
+    $('sWorth').textContent = rupee(r.totals.worth);
+    $('sProfit').textContent = rupee(r.totals.profit);
+    const attention = r.out.length + r.low.length + r.expiring.length;
+    $('stockCount').textContent = attention;
+    $('stockCount').classList.toggle('hidden', !attention);
+
+    const runningOut = [...r.out, ...r.low].map((p) => `<li><span>${esc(p.name)}</span><span>${p.qty <= 0 ? 'అయిపోయింది' : `${qtyText(p)}, ~${p.daysLeft} రోజులు`}</span></li>`);
+    const expiring = r.expiring.map((p) => `<li><span>${esc(p.name)} (${qtyText(p)})</span><span>${p.expiresInDays < 0 ? 'గడువు దాటింది' : p.expiresInDays === 0 ? 'ఈరోజే' : `${p.expiresInDays} రోజుల్లో`}</span></li>`);
+    const avoid = r.avoid.map((p) => `<li><span>${esc(p.name)}</span><span>${p.avoid.map((a) => esc(a.te)).join(', ')}</span></li>`);
+    $('alerts').innerHTML = alertBlock('out', 'అయిపోయినవి / తక్కువ ఉన్నవి', 'reorder soon', runningOut)
+      + alertBlock('exp', 'గడువు దగ్గర పడింది', 'sell or return first', expiring)
+      + alertBlock('avoid', 'మళ్ళీ కొనే ముందు ఆలోచించండి', 'slow or low profit', avoid);
+
+    const max = Math.max(1, ...r.topSellers.map((p) => p.sold30));
+    $('topSellers').innerHTML = r.topSellers.map((p) => `<li><div><div class="who">${esc(p.name)}</div><div class="bar"><i style="width:${Math.round((p.sold30 / max) * 100)}%"></i></div></div><span class="n">${p.sold30} ${esc(p.unit || '')}</span></li>`).join('')
+      || '<li><span class="empty">అమ్మకాలు నమోదైన తర్వాత ఇక్కడ కనిపిస్తాయి.</span></li>';
+
+    $('stockList').innerHTML = r.products.map((p) => {
+      const tag = p.flags.includes('out') ? '<span class="tag out">అయిపోయింది</span>' : p.flags.includes('low') ? '<span class="tag low">తక్కువ</span>' : p.flags.includes('expired') || p.flags.includes('expiring') ? '<span class="tag exp">గడువు</span>' : '';
+      const price = p.cost || p.sell ? `${p.cost ? rupee(p.cost) : '?'} → ${p.sell ? rupee(p.sell) : '?'}${p.margin !== null ? ` (${p.margin}%)` : ''}` : 'ధర నమోదు లేదు';
+      return `<li><div><div class="who">${esc(p.name)}${tag}</div><div class="items">${price}${p.nextExpiry ? `<br>గడువు ${fmtDate(p.nextExpiry)}` : ''}</div></div><div class="qty ${p.qty <= 0 ? 'zero' : ''}">${qtyText(p)}</div></li>`;
+    }).join('') || '<li><span class="empty">ఇంకా సరుకు నమోదు లేదు. పైన బటన్ నొక్కి చెప్పండి.</span></li>';
+  }
+
+  function showView(name) {
+    document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('active', x.dataset.view === name));
+    document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${name}`));
+    window.scrollTo(0, 0);
+  }
+  // "Speak" buttons on other screens bring you to the conversation and start listening.
+  document.querySelectorAll('[data-mic-go]').forEach((b) => b.addEventListener('click', (e) => {
+    showView('home');
+    micDown(e);
+  }));
 
   // ---------- Start ----------
   async function init() {

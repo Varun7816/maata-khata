@@ -65,6 +65,19 @@ function itemFor(token) {
   return null;
 }
 
+// Show units the same way however they were said ("కిలోల", "kilolu", "kg" are all కిలో).
+const UNIT_NAMES = [
+  ['కిలో', ['kilo', 'kilolu', 'kilola', 'kg', 'kgs', 'kejee', 'కిలో', 'కిలోలు', 'కిలోల']],
+  ['లీటర్', ['litre', 'liter', 'litru', 'litrlu', 'లీటర్', 'లీటరు', 'లీటర్లు']],
+  ['ప్యాకెట్', ['packet', 'packetlu', 'paket', 'ప్యాకెట్', 'ప్యాకెట్లు']],
+  ['డజను', ['dozen', 'dajanu', 'డజను']],
+  ['సంచి', ['bag', 'sanchi', 'సంచి']],
+  ['గ్రాములు', ['grams', 'gram', 'గ్రాములు']],
+];
+const UNIT_CANON = new Map();
+for (const [te, list] of UNIT_NAMES) for (const u of list) UNIT_CANON.set(norm(u), te);
+const unitName = (tok) => UNIT_CANON.get(tok.n) || tok.raw;
+
 const CREDIT_WORDS = words('appu', 'అప్పు', 'udhaar', 'udhar', 'ఉద్దెర', 'uddera', 'credit', 'khata', 'ఖాతా', 'baaki', 'బాకీ');
 const QUESTION_WORDS = words('entha', 'ఎంత', 'enti', 'how', 'kitna', 'cheppu', 'చెప్పు', 'evaru', 'ఎవరు', 'who', 'evari');
 const TODAY_WORDS = words('ivvala', 'ఇవాళ', 'ఈరోజు', 'eeroju', 'today', 'aaj', 'ఇవ్వాళ');
@@ -138,7 +151,7 @@ function findAmountAndItems(tokens) {
     const before = tokens[i - 1];
     if (before && QTY_UNITS.has(before.n)) {
       const q = numEndingAt(i - 1);
-      if (q) { entry.qty = q.value; entry.unit = before.raw; usedNum.add(q); }
+      if (q) { entry.qty = q.value; entry.unit = unitName(before); usedNum.add(q); }
     } else {
       // A bare count before an item ("rendu sabbulu"); bigger numbers are prices of the item before.
       const q = numEndingAt(i);
@@ -169,7 +182,7 @@ function findAmountAndItems(tokens) {
       // Quantity of something not in our item list: keep it with the word after the unit.
       const itemTok = tokens[num.end + 1];
       const name = itemTok && !CURRENCY.has(itemTok.n) && !findNumbers([itemTok]).length ? itemTok.raw : '';
-      items.push({ name, en: '', qty: num.value, unit: next.raw, price: null });
+      items.push({ name, en: '', qty: num.value, unit: unitName(next), price: null });
     } else if (next && (next.n.startsWith('roj') || next.n === 'days')) {
       // "5 rojulo" is a due date, not money.
     } else {
@@ -241,6 +254,151 @@ function detectQuery(tokens, customerMatch) {
   return null;
 }
 
+
+// ---------- Stock (new goods arriving) and walk-in cash sales ----------
+
+const BUY_STEMS = ['konanu', 'konam', 'konamu', 'konindi', 'tecanu', 'tecam', 'tepincanu', 'konugolu', 'kanugolu', 'cost', 'kost', 'kharid', 'konadara', 'konna', 'purchase'];
+const SELL_STEMS = ['amutanu', 'amutam', 'amedi', 'amali', 'ame', 'amakam', 'sell', 'selling', 'mrp', 'amudara', 'bec'];
+const SOLD_STEMS = ['amanu', 'amesanu', 'amesam', 'amamu', 'amindi', 'sold', 'beca', 'becha'];
+const STOCK_WORDS = words('stock', 'stok', 'స్టాక్', 'సరుకు', 'saruku', 'sarukulu', 'సరుకులు', 'inventory', 'maal');
+const ARRIVED_WORDS = words('vachindi', 'వచ్చింది', 'vachayi', 'వచ్చాయి', 'vachinayi', 'arrived', 'vacchindi', 'దిగింది', 'digindi');
+const OUT_WORDS = words('ayipoyindi', 'అయిపోయింది', 'ayipoyayi', 'అయిపోయాయి', 'ayipoyinavi', 'అయిపోయినవి', 'ledu', 'లేదు', 'levu', 'లేవు', 'khatam', 'finished');
+const TOP_SELL_WORDS = words('ammudupoyevi', 'అమ్ముడుపోయేవి', 'ammudavutunnavi', 'అమ్ముడవుతున్నవి', 'fast', 'selling', 'ammakaalu', 'అమ్మకాలు', 'bikri', 'top');
+const EXPIRY_WORDS = words('expiry', 'expire', 'expires', 'exp', 'ఎక్స్పైరీ', 'ఎక్స్‌పైరీ', 'expairi', 'gaduvu', 'గడువు', 'bestbefore', 'validity');
+const TOTAL_WORDS = words('mottam', 'మొత్తం', 'total', 'motham', 'kul');
+
+const MONTHS = [
+  ['january', 'jan', 'janavari', 'జనవరి'], ['february', 'feb', 'phibravari', 'ఫిబ్రవరి'], ['march', 'mar', 'marchi', 'మార్చి'],
+  ['april', 'apr', 'epril', 'ఏప్రిల్'], ['may', 'me', 'మే'], ['june', 'jun', 'జూన్'], ['july', 'jul', 'జూలై', 'జులై'],
+  ['august', 'aug', 'agastu', 'ఆగస్టు', 'ఆగస్ట్'], ['september', 'sep', 'sept', 'సెప్టెంబర్', 'సెప్టెంబరు'],
+  ['october', 'oct', 'అక్టోబర్', 'అక్టోబరు'], ['november', 'nov', 'నవంబర్', 'నవంబరు'], ['december', 'dec', 'డిసెంబర్', 'డిసెంబరు'],
+].map((names) => new Set(names.map(norm)));
+const monthOf = (t) => (t ? MONTHS.findIndex((set) => set.has(t.n)) : -1);
+
+const endOfMonth = (y, m) => new Date(Date.UTC(y, m + 1, 0)).toISOString().slice(0, 10);
+
+/**
+ * Expiry date said after "expiry"/"గడువు": "March 2027", "15 March", "6 nelalu" (6 months),
+ * "10 rojulu", or written as 15/03/2027. Returns { date, used:Set(token index) } or null.
+ */
+function findExpiry(tokens, text, now) {
+  const at = tokens.findIndex((t) => EXPIRY_WORDS.has(t.n) || t.n.startsWith('expir'));
+  if (at < 0) return null;
+  const used = new Set([at]);
+  const written = String(text).match(/(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})/);
+  if (written) {
+    const year = written[3].length === 2 ? 2000 + Number(written[3]) : Number(written[3]);
+    const date = new Date(Date.UTC(year, Number(written[2]) - 1, Number(written[1]))).toISOString().slice(0, 10);
+    tokens.forEach((t, i) => { if (/^\d/.test(t.n) && i > at && i <= at + 4) used.add(i); });
+    return { date, used };
+  }
+  const window = tokens.slice(at + 1, at + 6);
+  const today = new Date(now.getTime() + 5.5 * 3600 * 1000);
+  for (let k = 0; k < window.length; k++) {
+    const i = at + 1 + k;
+    const m = monthOf(window[k]);
+    if (m >= 0) {
+      used.add(i);
+      const before = tokens[i - 1];
+      const after = tokens[i + 1];
+      const day = before && /^\d{1,2}$/.test(before.n) && i - 1 > at ? Number(before.n) : null;
+      if (day) used.add(i - 1);
+      let year = after && /^\d{4}$/.test(after.n) ? Number(after.n) : null;
+      if (year) used.add(i + 1);
+      if (!year) year = m < today.getUTCMonth() ? today.getUTCFullYear() + 1 : today.getUTCFullYear();
+      const date = day ? new Date(Date.UTC(year, m, day)).toISOString().slice(0, 10) : endOfMonth(year, m);
+      return { date, used };
+    }
+  }
+  const nums = findNumbers(tokens).filter((n) => n.start > at && n.start <= at + 3);
+  for (const n of nums) {
+    const unit = tokens[n.end];
+    if (!unit) continue;
+    for (let i = n.start; i <= n.end; i++) used.add(i);
+    if (unit.n.startsWith('nela') || unit.n.startsWith('month')) {
+      const d = new Date(today); d.setUTCMonth(d.getUTCMonth() + n.value);
+      return { date: d.toISOString().slice(0, 10), used };
+    }
+    if (unit.n.startsWith('roj') || unit.n.startsWith('day')) {
+      return { date: istDate(now, n.value), used };
+    }
+    if (unit.n.startsWith('sam') || unit.n.startsWith('year')) {
+      const d = new Date(today); d.setUTCFullYear(d.getUTCFullYear() + n.value);
+      return { date: d.toISOString().slice(0, 10), used };
+    }
+  }
+  return { date: null, used };
+}
+
+/** Index of the nearest token (within 3 words either side) that starts with one of the stems. */
+function nearest(tokens, num, stems) {
+  let best = Infinity;
+  for (let i = Math.max(0, num.start - 3); i < Math.min(tokens.length, num.end + 3); i++) {
+    if (i >= num.start && i < num.end) continue;
+    if (stems.some((s) => tokens[i].n.startsWith(s))) best = Math.min(best, i < num.start ? num.start - i : i - num.end + 1);
+  }
+  return best;
+}
+
+function isStockIn(tokens) {
+  const ns = tokens.map((t) => t.n);
+  if (ns.some((n) => ['konanu', 'konam', 'konamu', 'tecanu', 'tecam', 'tepincanu', 'konugolu'].some((s) => n.startsWith(s)))) return true;
+  if (has(tokens, STOCK_WORDS) && (has(tokens, ARRIVED_WORDS) || ns.includes('add') || ns.includes('in'))) return true;
+  return false;
+}
+
+/** "50 kilolu biyyam konnanu, kilo 40 ki, 48 ki ammutanu, expiry March 2027" */
+function parseStockIn(tokens, text, now) {
+  const expiry = findExpiry(tokens, text, now);
+  const used = expiry ? expiry.used : new Set();
+  const free = tokens.map((t, i) => (used.has(i) ? { raw: '', n: '' } : t));
+  const { items } = findAmountAndItems(free);
+  const stocked = items.filter((i) => i.name);
+  const qtyStarts = new Set();
+  findNumbers(free).forEach((n) => {
+    const next = free[n.end];
+    if (next && (QTY_UNITS.has(next.n) || (itemFor(next) && n.value <= 500))) qtyStarts.add(n.start);
+  });
+  // Quantity said before an item ("50 biyyam bags") or before a unit belongs to the item.
+  for (const item of stocked) {
+    if (item.qty === null) {
+      const q = findNumbers(free).find((n) => qtyStarts.has(n.start));
+      if (q) item.qty = q.value;
+    }
+  }
+  let cost = null; let sell = null; let costIsTotal = false;
+  const prices = findNumbers(free).filter((n) => !qtyStarts.has(n.start) && !stocked.some((it) => it.qty === n.value && free[n.end] && (QTY_UNITS.has(free[n.end].n) || itemFor(free[n.end]))));
+  const unassigned = [];
+  for (const n of prices) {
+    const b = nearest(free, n, BUY_STEMS);
+    const s = nearest(free, n, SELL_STEMS);
+    const totalBefore = free[n.start - 1] && TOTAL_WORDS.has(free[n.start - 1].n);
+    if (b < s && cost === null) { cost = n.value; costIsTotal = totalBefore; } else if (s < b && sell === null) sell = n.value;
+    else unassigned.push(n.value);
+  }
+  for (const v of unassigned) { if (cost === null) cost = v; else if (sell === null) sell = v; }
+  const first = stocked[0] || null;
+  const qty = first ? first.qty : null;
+  if (cost !== null && qty && (costIsTotal || (sell && cost > sell * 3))) cost = Math.round((cost / qty) * 100) / 100;
+  return {
+    items: stocked.map((it, idx) => ({
+      name: it.name, en: it.en || '', qty: it.qty, unit: it.unit || '',
+      cost: idx === 0 ? cost : null, sell: idx === 0 ? sell : null, expiry: idx === 0 && expiry ? expiry.date : null,
+    })),
+  };
+}
+
+/** Questions about stock: "biyyam stock entha undi", "emi ayipoyayi", "ekkuva ammudupoyevi". */
+function detectStockQuery(tokens) {
+  const isQuestion = has(tokens, QUESTION_WORDS) || tokens.some((t) => ['emi', 'em', 'evi', 'yemi', 'what', 'which', 'enni'].includes(t.n));
+  const stocky = has(tokens, STOCK_WORDS);
+  if (has(tokens, TOP_SELL_WORDS) && (isQuestion || tokens.some((t) => t.n === 'ekuva'))) return { type: 'top_items' };
+  if (has(tokens, OUT_WORDS) && (stocky || isQuestion) && !tokens.some((t) => itemFor(t))) return { type: 'stock_out' };
+  const item = tokens.map(itemFor).find(Boolean);
+  if (item && (stocky || has(tokens, OUT_WORDS)) && (isQuestion || tokens.some((t) => ['undi', 'unayi', 'unadi'].includes(t.n)))) return { type: 'stock_item', item };
+  return null;
+}
+
 /**
  * Understand one sentence.
  * @param {string} text what the shopkeeper said
@@ -273,6 +431,19 @@ function parse(text, ctx = {}) {
     if (tokens.every((t) => YES_WORDS.has(t.n) || NAME_STOP.has(t.n))) { result.intent = 'confirm_yes'; result.confidence = 0.95; return result; }
   }
 
+  const stockQuery = detectStockQuery(tokens);
+  if (stockQuery) {
+    Object.assign(result, { intent: 'query', query: stockQuery.type, stockItem: stockQuery.item || null, confidence: 0.9 });
+    return result;
+  }
+  if (isStockIn(tokens)) {
+    const stock = parseStockIn(tokens, text, now);
+    Object.assign(result, { intent: 'stock_in', stock: stock.items, confidence: 0.85 });
+    if (!stock.items.length) result.missing.push('item');
+    else if (stock.items.some((i) => !i.qty)) result.missing.push('qty');
+    return result;
+  }
+
   const matches = matchCustomers(tokens, customers);
   const usedIdx = new Set(matches.map((m) => m.index));
   if (matches.length === 1) result.customer = matches[0].customer;
@@ -300,7 +471,12 @@ function parse(text, ctx = {}) {
   else if (took || willPay || creditWord) result.intent = 'credit';
   else if (amount !== null && (result.customer || result.customerOptions.length)) result.intent = 'credit';
 
-  if (!result.customer && !result.customerOptions.length) {
+  // "rendu kilolu biyyam ammanu, 80 rupayalu": a cash sale to a walk-in customer, no name needed.
+  const soldNow = ns.some((n) => startsWithAny(n, SOLD_STEMS));
+  if (soldNow && !result.customer && !result.customerOptions.length && !creditWord && !willPay) {
+    result.intent = 'cash_sale';
+    result.walkIn = true;
+  } else if (!result.customer && !result.customerOptions.length) {
     result.newCustomerName = guessNewName(tokens, usedIdx);
   }
   result.amount = amount;
@@ -309,12 +485,12 @@ function parse(text, ctx = {}) {
 
   if (result.intent === 'unknown') result.missing.push('intent');
   if (result.amount === null) result.missing.push('amount');
-  if (!result.customer && !result.customerOptions.length && !result.newCustomerName) result.missing.push('customer');
+  if (!result.walkIn && !result.customer && !result.customerOptions.length && !result.newCustomerName) result.missing.push('customer');
 
   // Confidence: how much of the sentence we could pin down for certain.
   let c = 0.3;
   if (result.intent !== 'unknown') c += (took || paid || willPay || creditWord) ? 0.2 : 0.1;
-  if (result.customer) c += 0.25; else if (result.newCustomerName) c += 0.1;
+  if (result.customer || result.walkIn) c += 0.25; else if (result.newCustomerName) c += 0.1;
   if (amountSure) c += 0.25; else if (amount !== null) c += 0.1;
   result.confidence = Math.min(1, Number(c.toFixed(2)));
   return result;
@@ -345,4 +521,4 @@ function applyCorrection(pending, text, ctx = {}) {
   return { kind: 'corrected', result: updated };
 }
 
-module.exports = { parse, applyCorrection, istDate, cleanName, matchCustomers, itemFor };
+module.exports = { parse, applyCorrection, istDate, cleanName, matchCustomers, itemFor, findExpiry };

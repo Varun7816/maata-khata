@@ -12,7 +12,7 @@ test('Telugu script credit sentence', () => {
   assert.equal(r.customer.name, 'రమేష్');
   assert.equal(r.amount, 120);
   assert.equal(r.dueDate, '2026-11-29');
-  assert.deepEqual(r.items, [{ name: 'బియ్యం', en: 'rice', qty: 2, unit: 'కిలోల', price: null }]);
+  assert.deepEqual(r.items, [{ name: 'బియ్యం', en: 'rice', qty: 2, unit: 'కిలో', price: null }]);
 });
 
 test('romanised Telugu matches a Telugu-script customer', () => {
@@ -97,4 +97,30 @@ test('items without quantity, total in rupees', () => {
   const r = parse('లక్ష్మి పాలు పెరుగు 60 రూపాయలు అప్పు', ctx);
   assert.equal(r.amount, 60);
   assert.deepEqual(r.items.map((i) => i.en), ['milk', 'curd']);
+});
+
+test('stock coming in: quantity, buying and selling price, expiry', () => {
+  const r = parse('50 కిలోల బియ్యం కొన్నాను, కిలో 40 కి, 48 కి అమ్ముతాను, expiry మార్చి 2027', ctx);
+  assert.equal(r.intent, 'stock_in');
+  assert.deepEqual(r.stock[0], { name: 'బియ్యం', en: 'rice', qty: 50, unit: 'కిలో', cost: 40, sell: 48, expiry: '2027-03-31' });
+});
+
+test('stock total cost is divided per unit, expiry in months', () => {
+  const r = parse('20 litre nune stock vachindi, mottam 2400 ki konnanu, litre 135 ki ammutanu, expiry 6 nelalu', ctx);
+  assert.equal(r.stock[0].cost, 120);
+  assert.equal(r.stock[0].sell, 135);
+  assert.equal(r.stock[0].expiry, '2027-05-28');
+});
+
+test('walk-in cash sale needs no customer name', () => {
+  const r = parse('rendu kilolu biyyam ammanu 96 rupayalu', ctx);
+  assert.equal(r.intent, 'cash_sale');
+  assert.equal(r.walkIn, true);
+  assert.deepEqual(r.missing, []);
+});
+
+test('stock questions', () => {
+  assert.equal(parse('biyyam stock entha undi', ctx).query, 'stock_item');
+  assert.equal(parse('emi ayipoyayi', ctx).query, 'stock_out');
+  assert.equal(parse('ekkuva ammudupoyevi evi', ctx).query, 'top_items');
 });

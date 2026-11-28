@@ -63,6 +63,25 @@ Credit disputes are the biggest risk of selling on appu, so every entry carries 
 
 Nothing is ever sent automatically. WhatsApp opens with the message ready, and the shopkeeper taps send.
 
+## Stock, by voice
+
+When new goods arrive, the shopkeeper says it once:
+
+> "50 కిలోల బియ్యం కొన్నాను, కిలో 40 కి, 48 కి అమ్ముతాను, expiry మార్చి 2027"
+
+The app records the item, quantity, buying price, selling price, purchase date and expiry, then reads it back with the money invested. "mottam 2400 ki konnanu" (total cost) is divided per unit. Expiry can be said as a month ("March 2027"), a date (15/03/2027) or a span ("6 nelalu").
+
+Every credit and cash sale with items takes stock out, oldest batch first. Walk-in cash sales need no name ("rendu kilolu biyyam ammanu, 96 rupayalu"). The **సరుకు (Stock)** screen shows:
+
+- **Money:** what's invested in stock, what it's worth when sold, and the expected profit
+- **Running out:** items that are gone, or have fewer than 5 days of sales left
+- **Expiring:** stock that expires within 15 days, so it can be sold or returned first
+- **Think before buying again:** slow sellers (under a quarter sold in 30 days) and thin margins (under 5%)
+- **Top 10 fast sellers** over the last 30 days
+- **All stock:** quantity, buying and selling price, margin and the next expiry
+
+You can also ask by voice: "బియ్యం స్టాక్ ఎంత ఉంది?", "ఏమి అయిపోయాయి?", "ఎక్కువ అమ్ముడయ్యేవి ఏవి?". After a sale, the app warns when that item is running low.
+
 ## Other screens
 
 - **Customers:** sorted by amount owed, full history, phone number editing.
@@ -73,7 +92,8 @@ Nothing is ever sent automatically. WhatsApp opens with the message ready, and t
 
 ```
 src/telugu.js    Telugu→Latin transliteration, phonetic keys, spoken numbers, fuzzy names
-src/parser.js    intent, customer, amount, items, due date, questions, corrections
+src/parser.js    intent, customer, amount, items, due date, stock-in, expiry, questions
+src/inventory.js stock left (first in, first out), investment, fast/slow sellers, expiry
 src/server.js    Express API and the conversation state machine
 src/store.js     JSON-file ledger (Docker volume), balances, overdue, CSV
 src/sarvam.js    optional Sarvam STT, LLM and TTS calls

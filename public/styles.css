@@ -28,10 +28,10 @@
 }
 
 * { box-sizing: border-box; }
-html { background: var(--cloth); }
+html { background: var(--cloth); overflow-x: clip; }
 body {
   margin: 0; color: var(--ink); font-family: var(--text); line-height: 1.5;
-  min-height: 100vh; padding-bottom: 76px; background: var(--paper);
+  min-height: 100vh; padding-bottom: calc(72px + env(safe-area-inset-bottom)); background: var(--paper);
 }
 .hidden { display: none !important; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
@@ -110,7 +110,8 @@ button, input { font: inherit; color: inherit; }
 .manual .slip-actions { grid-template-columns: 1fr 1fr; }
 
 /* Saved: the rubber stamp lands */
-.slip.saved { padding-top: 22px; min-height: 120px; }
+.slip.saved { padding-top: 22px; min-height: 120px; overflow: hidden; }
+.saved-line .warn { color: var(--credit); font-weight: 600; font-size: .8rem; margin-top: 4px; }
 .saved-line { margin: 0 0 12px; font-size: 1.05rem; padding-right: 120px; }
 .stamp {
   position: absolute; right: 14px; top: 14px; font-family: var(--display); font-size: 1.6rem; line-height: 1;
@@ -128,6 +129,7 @@ button, input { font: inherit; color: inherit; }
 
 .answer { background: #fff; border: 1px solid var(--rule); padding: 10px 14px; margin: 10px 0; }
 .answer h3 { margin: 0 0 6px; font-size: 1.05rem; }
+.answer .n { font-size: .85rem; color: var(--ink-soft); }
 .answer .row { display: flex; justify-content: space-between; padding: 3px 0; }
 
 /* ---------- The turmeric mic: the one loud thing on the page ---------- */
@@ -160,7 +162,7 @@ button, input { font: inherit; color: inherit; }
 .ledger-head small { display: inline; }
 .ledger { list-style: none; margin: 0; padding: 0; }
 .ledger li {
-  display: grid; grid-template-columns: 64px 1fr auto; gap: 10px; align-items: start;
+  display: grid; grid-template-columns: var(--when-col, 64px) minmax(0, 1fr) auto; gap: 10px; align-items: start;
   padding: 8px 0; border-bottom: 1px solid var(--rule); min-height: var(--line);
 }
 .ledger .when { font-size: .7rem; color: var(--ink-soft); line-height: 1.3; padding-top: 3px; }
@@ -174,8 +176,8 @@ button, input { font: inherit; color: inherit; }
 .ledger .tools { display: flex; gap: 10px; justify-content: flex-end; margin-top: 2px; }
 .ledger .tools button { border: 0; background: none; color: var(--ink-soft); font-size: .72rem; text-decoration: underline; cursor: pointer; padding: 0; }
 .ledger .tools .play { color: var(--ink); text-decoration: none; font-weight: 600; }
-.ledger.people li { grid-template-columns: 1fr auto; cursor: pointer; }
-.ledger.compact li { grid-template-columns: 58px 1fr auto; }
+.ledger.people li { grid-template-columns: minmax(0, 1fr) auto; cursor: pointer; }
+.ledger.compact li { --when-col: 58px; }
 .ledger .empty { display: block; color: var(--ink-soft); font-style: italic; }
 .wa-sm { color: var(--paid); font-weight: 600; text-decoration: none; font-size: .85rem; border: 1.5px solid var(--paid); border-radius: 6px; padding: 6px 10px; white-space: nowrap; }
 
@@ -196,18 +198,74 @@ dialog::backdrop { background: rgba(40,10,10,.55); }
 
 /* ---------- Tabs ---------- */
 .tabs {
-  position: fixed; bottom: 0; left: 0; right: 0; display: flex; background: var(--cloth); z-index: 6;
-  padding-bottom: env(safe-area-inset-bottom);
+  position: fixed; bottom: 0; left: 0; right: 0; display: grid; grid-template-columns: repeat(4, 1fr);
+  background: var(--cloth); z-index: 6; padding-bottom: env(safe-area-inset-bottom);
+  box-shadow: 0 -1px 0 var(--cloth-dark);
 }
 .tabs button {
-  flex: 1; border: 0; background: none; color: rgba(255,246,238,.7); padding: 9px 0 8px; font-size: .92rem; position: relative; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 2px; border: 0; background: none;
+  color: rgba(255,246,238,.68); padding: 8px 0 7px; font-size: .74rem; position: relative; cursor: pointer; min-height: 56px;
 }
-.tabs button small { color: inherit; opacity: .75; }
-.tabs button.active { color: #fff; box-shadow: inset 0 3px 0 var(--turmeric); font-weight: 600; }
-.tabs i { position: absolute; top: 6px; right: 18%; background: var(--turmeric); color: var(--ink); font-style: normal; font-size: .62rem; font-weight: 700; border-radius: 999px; padding: 1px 6px; }
+.tabs svg { width: 22px; height: 22px; fill: currentColor; }
+.tabs button.active { color: #fff; font-weight: 600; }
+.tabs button.active::before { content: ''; position: absolute; top: 0; left: 28%; right: 28%; height: 3px; border-radius: 0 0 3px 3px; background: var(--turmeric); }
+.tabs i { position: absolute; top: 5px; left: calc(50% + 8px); background: var(--turmeric); color: var(--ink); font-style: normal; font-size: .6rem; font-weight: 700; border-radius: 999px; padding: 1px 6px; min-width: 18px; text-align: center; }
+
+/* ---------- Stock ---------- */
+.money { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 2px solid var(--ink); padding-bottom: 6px; }
+.money > div { padding: 4px 6px 0; min-width: 0; }
+.money > div + div { border-left: 1px solid var(--rule); }
+.money span { font-size: .8rem; color: var(--ink-soft); }
+.money b { display: block; font-family: var(--display); font-weight: 400; font-size: clamp(1.15rem, 5.4vw, 1.6rem); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.money .gain b { color: var(--paid); }
+
+.say-stock {
+  display: flex; gap: 12px; align-items: center; width: 100%; text-align: left; margin: 14px 0 6px; padding: 12px;
+  background: #fff; border: 1.5px solid var(--turmeric); border-radius: 10px; cursor: pointer; font-weight: 600;
+}
+.say-stock svg { flex: none; width: 40px; height: 40px; padding: 9px; border-radius: 50%; background: var(--turmeric); fill: var(--ink); }
+.say-stock small { margin-top: 2px; font-style: italic; }
+
+.alerts { display: grid; gap: 8px; margin-top: 12px; }
+.alert { background: #fff; border-left: 4px solid var(--ink-soft); padding: 9px 12px; }
+.alert h3 { margin: 0 0 4px; font-size: .95rem; display: flex; flex-wrap: wrap; column-gap: 10px; justify-content: space-between; align-items: baseline; }
+.alert h3 small { display: inline; }
+.alert.out { border-color: var(--credit); }
+.alert.exp { border-color: var(--turmeric-deep); }
+.alert.avoid { border-color: var(--ink); }
+.alert ul { list-style: none; margin: 0; padding: 0; }
+.alert li { display: flex; justify-content: space-between; gap: 10px; font-size: .88rem; padding: 3px 0; border-top: 1px dotted var(--rule); }
+.alert li:first-child { border-top: 0; }
+.alert li span:first-child { flex: none; max-width: 45%; }
+.alert li span:last-child { color: var(--ink-soft); text-align: right; }
+
+.ranks { list-style: none; margin: 0; padding: 0; counter-reset: rank; }
+.ranks li { counter-increment: rank; display: grid; grid-template-columns: 26px 1fr auto; gap: 8px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--rule); }
+.ranks li::before { content: counter(rank); font-family: var(--display); color: var(--ink-soft); text-align: right; }
+.ranks .bar { height: 6px; border-radius: 3px; background: var(--rule); margin-top: 4px; overflow: hidden; }
+.ranks .bar i { display: block; height: 100%; background: var(--paid); border-radius: 3px; }
+.ranks .n { font-size: .8rem; color: var(--ink-soft); white-space: nowrap; }
+
+.ledger.stock-list li { grid-template-columns: minmax(0, 1fr) auto; }
+.stock-list .qty { font-family: var(--display); font-size: 1.15rem; text-align: right; white-space: nowrap; }
+.stock-list .qty.zero { color: var(--credit); }
+.tag { display: inline-block; font-size: .66rem; font-weight: 600; padding: 1px 6px; border-radius: 3px; margin-left: 6px; vertical-align: 2px; }
+.tag.out { background: #fbe3e1; color: var(--credit); }
+.tag.low { background: #fff1cc; color: #7a5600; }
+.tag.exp { background: #fff1cc; color: #7a5600; }
+
+.slip-row.sub b { font-weight: 600; }
 
 @media (prefers-reduced-motion: reduce) {
   .stamp.thump, .mic.listening { animation: none; }
+}
+@media (max-width: 380px) {
+  :root { font-size: 16px; }
+  .brand { font-size: 1.7rem; }
+  .cover { padding: 14px 14px 12px; }
+  .page { padding-right: 12px; }
+  .ledger { --when-col: 54px; }
+  .ledger li { gap: 8px; }
 }
 @media (min-width: 700px) {
   .page { padding-left: 44px; background-image:

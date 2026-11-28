@@ -72,8 +72,15 @@ function refreshPending(pending) {
   return p;
 }
 
+function saveStock(pending) {
+  const added = pending.stock.map((i) => store.addStockIn({ ...i, raw: pending.transcript || '' }));
+  const products = added.map((a) => store.product(a)).filter(Boolean);
+  return { kind: 'stock', stockIns: added, products, reply: replies.stockSavedReply(products) };
+}
+
 function saveEntry(pending) {
-  let customer = pending.customer;
+  if (pending.intent === 'stock_in') return saveStock(pending);
+  let customer = pending.walkIn ? store.walkInCustomer() : pending.customer;
   if (!customer) {
     if (!pending.newCustomerName) throw new Error('No customer to save against');
     const existing = store.customers().find((c) => c.key === nameKey(pending.newCustomerName));
@@ -90,7 +97,16 @@ function saveEntry(pending) {
     source: pending.source || 'voice',
   });
   const balance = store.balance(customer.id);
-  return { entry, customer, balance, reply: replies.savedReply(entry, customer, balance), receipt: receiptFor(entry, customer, balance) };
+  let reply = customer.walkIn
+    ? { te: 'నగదు అమ్మకం సేవ్ అయ్యింది.', en: 'Cash sale saved.' }
+    : replies.savedReply(entry, customer, balance);
+  // Selling something can run it out: say so right away.
+  const note = replies.lowStockNote((entry.items || []).filter((i) => i.name).map((i) => store.product(i)));
+  if (note) reply = { te: `${reply.te} ${note.te}`, en: `${reply.en} ${note.en}` };
+  return {
+    entry, customer, balance, reply, stockNote: note,
+    receipt: customer.walkIn ? null : receiptFor(entry, customer, balance),
+  };
 }
 
 /** wa.me link to the customer's number (or a contact picker when no number is saved). */
@@ -116,7 +132,7 @@ async function respond(text, pendingIn) {
         return { state: 'needs_info', result: pending, reply: replies.clarifyReply(pending) };
       }
       const saved = saveEntry(pending);
-      log('saved', saved.entry.intent, saved.entry.amount, saved.customer.name);
+      log('saved', pending.intent, pending.amount || '', saved.customer ? saved.customer.name : 'stock');
       return { state: 'saved', ...saved };
     }
     if (fix.kind === 'confirm_no') {
@@ -135,6 +151,10 @@ async function respond(text, pendingIn) {
 
 function decide(result) {
   if (result.intent === 'query') return answerQuery(result);
+  if (result.intent === 'stock_in') {
+    if (result.missing.length) return { state: 'needs_info', result, reply: replies.clarifyReply(result) };
+    return { state: 'confirm', result, reply: replies.stockConfirmReply(result) };
+  }
   if (result.missing.length || (result.customerOptions || []).length > 1) {
     return { state: 'needs_info', result, reply: replies.clarifyReply(result) };
   }
@@ -154,6 +174,18 @@ function answerQuery(result) {
       if (!customer) return { state: 'needs_info', result, reply: replies.clarifyReply(result) };
       const balance = store.balance(customer.id);
       return { state: 'answer', result, reply: replies.balanceReply(customer, balance), data: { customer, balance, entries: store.entriesFor(customer.id).slice(0, 5) } };
+    }
+    case 'stock_item': {
+      const product = store.product(result.stockItem);
+      return { state: 'answer', result, reply: replies.stockItemReply(product, result.stockItem), data: { product } };
+    }
+    case 'stock_out': {
+      const report = store.inventory();
+      return { state: 'answer', result, reply: replies.stockOutReply(report), data: { stockList: [...report.out, ...report.low] } };
+    }
+    case 'top_items': {
+      const report = store.inventory();
+      return { state: 'answer', result, reply: replies.topItemsReply(report), data: { stockList: report.topSellers } };
     }
     case 'top_debtors': {
       const list = store.topDebtors(5);
@@ -242,6 +274,12 @@ app.get('/api/entries/:id/receipt', (req, res) => {
 
 app.delete('/api/entries/:id', wrap(async (req, res) => {
   res.json({ deleted: store.deleteEntry(req.params.id) });
+}));
+
+app.get('/api/stock', (req, res) => res.json(store.inventory()));
+
+app.delete('/api/stock/:id', wrap(async (req, res) => {
+  res.json({ deleted: store.deleteStockIn(req.params.id) });
 }));
 
 app.get('/api/summary', (req, res) => {

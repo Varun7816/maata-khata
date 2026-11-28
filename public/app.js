@@ -173,7 +173,7 @@
   // ---------- Listening ----------
   const mic = $('mic');
   const busy = (on) => { mic.classList.toggle('busy', on); $('micLabel').textContent = on ? 'ఆలోచిస్తోంది…' : 'మాట్లాడండి'; };
-  const listening = (on) => { mic.classList.toggle('listening', on); $('micLabel').textContent = on ? 'వింటోంది… వదలండి' : 'మాట్లాడండి'; };
+  const listening = (on) => { mic.classList.toggle('listening', on); $('micLabel').textContent = on ? 'వింటోంది… ఆపడానికి నొక్కండి' : 'మాట్లాడండి'; };
 
   // Mode 1: record audio and let Sarvam transcribe (needs SARVAM_API_KEY on the server).
   const recorder = { media: null, chunks: [], stream: null, started: 0, timer: null, silenceTimer: null };
@@ -222,6 +222,7 @@
   }
 
   function stopRecording() {
+    active = false;
     clearTimeout(recorder.timer);
     if (recorder.media && recorder.media.state === 'recording') recorder.media.stop();
     if (recorder.stream) recorder.stream.getTracks().forEach((t) => t.stop());
@@ -250,48 +251,84 @@
     } finally { busy(false); }
   }
 
-  // Mode 2: the browser's own speech recognition (Chrome on Android supports te-IN), no key needed.
+  // Mode 2: the browser's own speech recognition (Chrome/Edge support te-IN), no key needed.
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const SR_ERRORS = {
+    'no-speech': { te: 'ఏమీ వినపడలేదు. మైక్ దగ్గరగా గట్టిగా చెప్పండి.', en: 'No speech heard. Speak a little louder, closer to the mic.' },
+    'audio-capture': { te: 'మైక్ దొరకలేదు.', en: 'No microphone found. Check that a mic is connected and selected.' },
+    'not-allowed': { te: 'మైక్ అనుమతి ఇవ్వండి.', en: 'Microphone blocked. Click the 🔒 icon in the address bar and allow the microphone.' },
+    'service-not-allowed': { te: 'ఈ బ్రౌజర్‌లో వాయిస్ పని చేయదు. Chrome వాడండి.', en: 'This browser blocks speech recognition. Please use Google Chrome.' },
+    'language-not-supported': { te: 'ఈ బ్రౌజర్‌లో తెలుగు వాయిస్ లేదు. Chrome వాడండి.', en: 'Telugu speech is not supported in this browser. Please use Google Chrome.' },
+    network: { te: 'ఇంటర్నెట్ కావాలి.', en: 'Browser speech needs internet. Check your connection.' },
+  };
   let recog = null;
   let finalText = '';
+  let interimText = '';
+  let recogError = null;
   function startBrowserListening() {
     recog = new SR();
     recog.lang = 'te-IN';
     recog.interimResults = true;
-    recog.continuous = true;
+    recog.continuous = false; // Chrome stops by itself when the person pauses
+    recog.maxAlternatives = 1;
     finalText = '';
+    interimText = '';
+    recogError = null;
     recog.onresult = (e) => {
       let interim = '';
       for (let i = e.resultIndex; i < e.results.length; i++) {
         if (e.results[i].isFinal) finalText += e.results[i][0].transcript;
         else interim += e.results[i][0].transcript;
       }
+      interimText = interim;
       setHeard(finalText + interim, true);
     };
-    recog.onerror = (e) => { if (e.error !== 'aborted' && e.error !== 'no-speech') showReply({ te: 'మైక్ పని చేయలేదు.', en: `Microphone error: ${e.error}` }); };
-    recog.onend = () => { listening(false); sendText(finalText.trim()); recog = null; };
+    recog.onerror = (e) => { if (e.error !== 'aborted') recogError = e.error; };
+    recog.onend = () => {
+      active = false;
+      listening(false);
+      recog = null;
+      // Releasing early can leave words that were heard but not yet "final": keep them.
+      const text = (finalText || interimText).trim();
+      if (text) return sendText(text);
+      const msg = SR_ERRORS[recogError] || SR_ERRORS['no-speech'];
+      setHeard('…');
+      showReply(msg);
+      chime(false);
+    };
     recog.start();
     listening(true);
   }
 
+  // Tap to start (it stops by itself when you pause), or press and hold, then release.
+  let pressedAt = 0;
+  let active = false;
   async function micDown(e) {
     e.preventDefault();
     if (mic.classList.contains('busy')) return;
+    if (active) { stopListening(); return; } // second tap stops
     if (currentAudio) currentAudio.pause();
     if ('speechSynthesis' in window) speechSynthesis.cancel();
+    pressedAt = Date.now();
     try {
-      if (state.mode === 'sarvam') await startRecording();
-      else if (state.mode === 'browser') startBrowserListening();
+      if (state.mode === 'sarvam') { await startRecording(); active = true; }
+      else if (state.mode === 'browser') { startBrowserListening(); active = true; }
       else {
-        showReply({ te: 'ఈ బ్రౌజర్‌లో మైక్ లేదు. కింద టైప్ చేయండి.', en: 'Voice is not available in this browser. Use Chrome, or type below.' });
+        showReply({ te: 'ఈ బ్రౌజర్‌లో మైక్ లేదు. కింద టైప్ చేయండి.', en: 'Voice is not available in this browser. Use Google Chrome, or type below.' });
         $('typeInput').focus();
       }
     } catch (err) {
+      active = false;
       listening(false);
       showReply({ te: 'మైక్ అనుమతి ఇవ్వండి.', en: `Please allow microphone access (${err.message}).` });
     }
   }
   function micUp() {
+    // A long press means "hold to talk": stop on release. A quick tap keeps listening.
+    if (active && Date.now() - pressedAt > 700) stopListening();
+  }
+  function stopListening() {
+    active = false;
     if (state.mode === 'sarvam') stopRecording();
     else if (recog) recog.stop();
   }
@@ -400,6 +437,10 @@
       badge.className = 'badge ok';
     } else if (SR) {
       state.mode = 'browser';
+      const isChromium = /Chrome|Edg\//.test(navigator.userAgent) && !/OPR|Brave/.test(navigator.userAgent);
+      if (!isChromium) {
+        showReply({ te: 'తెలుగు వాయిస్ కోసం Google Chrome వాడండి.', en: 'For Telugu voice, open this page in Google Chrome. Safari and Firefox may not recognise Telugu.' });
+      }
       badge.textContent = 'బ్రౌజర్ వాయిస్ · key not set';
       badge.className = 'badge warn';
       badge.title = state.health.keyMessage || '';

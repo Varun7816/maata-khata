@@ -70,6 +70,13 @@ function clarifyReply(r) {
   if (r.missing.includes('speech')) {
     return { te: 'సరిగ్గా వినపడలేదు, మళ్ళీ చెప్పండి.', en: "Didn't hear clearly. Please say it again." };
   }
+  if (r.possibleNewName && r.customerOptions && r.customerOptions.length === 1) {
+    const old = r.customerOptions[0];
+    return {
+      te: `${old.name} ఆ, కొత్త కస్టమర్ ${r.possibleNewName} ఆ?`,
+      en: `Is this ${enName(old)}, or a new customer ${enName(r.possibleNewName)}?`,
+    };
+  }
   if (r.customerOptions && r.customerOptions.length > 1) {
     const names = r.customerOptions.slice(0, 3).map((c) => `${c.name} ఆ`).join(', ');
     return { te: `${names}?`, en: `Which customer: ${r.customerOptions.map(enName).join(' or ')}?` };

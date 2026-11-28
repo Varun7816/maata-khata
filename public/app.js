@@ -20,6 +20,13 @@
     return `${d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}<br>${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`;
   };
   const fmtDate = (iso) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '');
+  // First letter of a name, keeping Telugu vowel signs with their consonant ("సు" not "స").
+  const seg = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('te', { granularity: 'grapheme' }) : null;
+  const initial = (name) => {
+    const s = String(name || '?').trim();
+    return seg ? (seg.segment(s)[Symbol.iterator]().next().value || { segment: '?' }).segment : Array.from(s)[0];
+  };
+  const avatar = (name, cls = '') => `<span class="av ${cls}" aria-hidden="true">${esc(initial(name))}</span>`;
   const itemText = (i) => `${i.qty ? `${i.qty}${i.unit ? ` ${i.unit}` : ''} ` : ''}${i.name}`;
 
   async function api(path, opts = {}) {
@@ -148,11 +155,11 @@
     if (resp.state !== 'answer' || !resp.data) { card.classList.add('hidden'); return; }
     let html = '';
     if (resp.data.entries) {
-      html = `<h3>${esc(resp.data.customer.name)}: బాకీ ${rupee(resp.data.balance)}</h3><ol class="ledger compact">${resp.data.entries.map((e) => entryRow(e, { withName: false })).join('')}</ol>`;
+      html = `<h3>${esc(resp.data.customer.name)}: బాకీ ${rupee(resp.data.balance)}</h3><ol class="list">${resp.data.entries.map((e) => entryRow(e, { withName: false })).join('')}</ol>`;
     } else if (resp.data.list) {
-      html = `<ol class="ledger people">${resp.data.list.map((c) => `<li><span class="who">${esc(c.name)}</span><span class="amt credit">${rupee(c.balance)}</span></li>`).join('')}</ol>`;
+      html = `<ol class="list">${resp.data.list.map((c) => `<li>${avatar(c.name)}<div class="main"><div class="who">${esc(c.name)}</div></div><div class="end"><div class="amt credit">${rupee(c.balance)}</div></div></li>`).join('')}</ol>`;
     } else if (resp.data.stockList) {
-      html = resp.data.stockList.length ? `<ol class="ledger people">${resp.data.stockList.map((p) => `<li><span class="who">${esc(p.name)}</span><span class="n">${p.qty !== undefined && p.tracked ? `${p.qty} ${esc(p.unit || '')} మిగిలింది` : `${p.sold30} అమ్ముడైంది`}</span></li>`).join('')}</ol>` : '';
+      html = resp.data.stockList.length ? `<ol class="list">${resp.data.stockList.map((p) => `<li>${avatar(p.name, 'item')}<div class="main"><div class="who">${esc(p.name)}</div></div><div class="end"><div class="sub">${resp.result.query === 'top_items' ? `${p.sold30} ${esc(p.unit || '')} అమ్ముడైంది` : `${p.qty} ${esc(p.unit || '')} మిగిలింది`}</div></div></li>`).join('')}</ol>` : '';
     } else if ('product' in resp.data) {
       const p = resp.data.product;
       html = p ? `<h3>${esc(p.name)}: ${p.qty} ${esc(p.unit || '')}</h3><div class="row"><span>30 రోజుల్లో అమ్మింది</span><b>${p.sold30}</b></div>${p.nextExpiry ? `<div class="row"><span>గడువు</span><b>${fmtDate(p.nextExpiry)}</b></div>` : ''}${p.sell ? `<div class="row"><span>అమ్మే ధర</span><b>${rupee(p.sell)}</b></div>` : ''}` : '';
@@ -164,17 +171,20 @@
     card.classList.remove('hidden');
   }
 
-  /** One ledger line: when, who and what, how much, plus proof (play recording) and undo. */
+  /** One row: who, what, when, how much, plus proof (play the recording) and undo. */
   function entryRow(e, { withName = true } = {}) {
     const sign = e.intent === 'payment' ? '−' : e.intent === 'credit' ? '+' : '';
     const items = (e.items || []).filter((i) => i.name).map(itemText).join(', ');
-    const who = withName && e.customer ? `<div class="who">${esc(e.customer.name)}</div>` : `<div class="who">${TYPE_TE[e.intent]}</div>`;
-    const heard = e.raw && !['seed', '(typed)'].includes(e.raw) ? `<div class="heardq">“${esc(e.raw)}”</div>` : '';
+    const walk = e.customer && e.customer.walkIn;
+    const name = withName && e.customer ? e.customer.name : TYPE_TE[e.intent];
+    const av = withName && e.customer ? avatar(e.customer.name, walk ? 'walk' : '') : avatar(TYPE_TE[e.intent], 'walk');
+    const d = new Date(e.createdAt);
+    const time = `${d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}, ${d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`;
+    const heard = e.raw && !['seed', '(typed)'].includes(e.raw) ? `<div class="meta heardq">“${esc(e.raw)}”</div>` : '';
     const play = e.audio ? `<button type="button" class="play" data-play="${e.id}">▶ వినండి</button>` : '';
     const undo = withName ? `<button type="button" data-undo="${e.id}">తీసివేయి</button>` : '';
-    return `<li><div class="when">${when(e.createdAt)}</div>
-      <div>${who}${items ? `<div class="items">${esc(items)}</div>` : ''}${heard}</div>
-      <div><div class="amt ${e.intent}">${sign}${rupee(e.amount)}</div><div class="tools">${play}${undo}</div></div></li>`;
+    return `<li>${av}<div class="main"><div class="who">${esc(name)}</div>${items ? `<div class="sub">${esc(items)}</div>` : ''}<div class="meta">${time}${walk ? ', నగదు అమ్మకం' : ''}</div>${heard}</div>
+      <div class="end"><div class="amt ${e.intent}">${sign}${rupee(e.amount)}</div><div class="tools">${play}${undo}</div></div></li>`;
   }
 
   /** One place that moves the conversation forward after the server answers. */
@@ -474,7 +484,7 @@
   function renderCustomers() {
     const q = $('search').value.trim().toLowerCase();
     const list = state.customers.filter((c) => !q || c.name.toLowerCase().includes(q) || (c.latin || '').toLowerCase().includes(q));
-    $('customers').innerHTML = list.map((c) => `<li data-cid="${c.id}" tabindex="0"><div><div class="who">${esc(c.name)}</div><div class="items">${esc(c.latin || '')}${c.phone ? `, ${esc(c.phone)}` : ''}</div></div><span class="amt ${c.balance > 0 ? 'credit' : 'payment'}">${rupee(c.balance)}</span></li>`).join('')
+    $('customers').innerHTML = list.map((c) => `<li data-cid="${c.id}" tabindex="0">${avatar(c.name)}<div class="main"><div class="who">${esc(c.name)}</div><div class="sub">${esc(c.latin || '')}${c.phone ? `, ${esc(c.phone)}` : ''}</div></div><div class="end"><div class="amt ${c.balance > 0 ? 'credit' : 'payment'}">${rupee(c.balance)}</div><div class="meta">${c.balance > 0 ? 'బాకీ' : 'బాకీ లేదు'}</div></div></li>`).join('')
       || '<li><span class="empty">ఈ పేరుతో ఎవరూ లేరు</span></li>';
     $('manualCustomers').innerHTML = state.customers.slice(0, 8).map((c) => `<button type="button" data-id="${c.id}" class="${state.manualCustomer === c.id ? 'on' : ''}">${esc(c.name)}</button>`).join('');
   }
@@ -512,7 +522,7 @@
     const rem = reminders.reminders;
     $('remCount').textContent = rem.length;
     $('remCount').classList.toggle('hidden', !rem.length);
-    $('reminders').innerHTML = rem.map((c) => `<li><div class="when">${c.daysLate} రోజులు<br>ఆలస్యం</div><div><div class="who">${esc(c.name)}</div><div class="items">${rupee(c.balance)} బాకీ${c.phone ? '' : ', ఫోన్ నంబర్ లేదు'}</div></div><a class="wa-sm" href="${esc(c.whatsapp)}" target="_blank" rel="noopener">WhatsApp</a></li>`).join('')
+    $('reminders').innerHTML = rem.map((c) => `<li>${avatar(c.name)}<div class="main"><div class="who">${esc(c.name)}</div><div class="sub"><b class="amt credit">${rupee(c.balance)}</b> బాకీ, ${c.daysLate} రోజులు ఆలస్యం</div>${c.phone ? '' : '<div class="meta">ఫోన్ నంబర్ లేదు: WhatsApp లో కాంటాక్ట్ ఎంచుకోండి</div>'}</div><a class="wa-sm" href="${esc(c.whatsapp)}" target="_blank" rel="noopener">పంపండి</a></li>`).join('')
       || '<li><span class="empty">గడువు దాటిన బాకీలు లేవు.</span></li>';
   }
 
@@ -520,7 +530,7 @@
   const qtyText = (p) => `${p.qty} ${esc(p.unit || '')}`.trim();
   function alertBlock(cls, title, sub, rows) {
     if (!rows.length) return '';
-    return `<section class="alert ${cls}"><h3>${title}<small>${sub}</small></h3><ul>${rows.join('')}</ul></section>`;
+    return `<section class="alert ${cls}"><h3><span class="dot"></span>${title}<small>${sub}</small></h3><ul>${rows.join('')}</ul></section>`;
   }
   function renderStock(r) {
     $('sInvested').textContent = rupee(r.totals.invested);
@@ -539,12 +549,12 @@
 
     const max = Math.max(1, ...r.topSellers.map((p) => p.sold30));
     $('topSellers').innerHTML = r.topSellers.map((p) => `<li><div><div class="who">${esc(p.name)}</div><div class="bar"><i style="width:${Math.round((p.sold30 / max) * 100)}%"></i></div></div><span class="n">${p.sold30} ${esc(p.unit || '')}</span></li>`).join('')
-      || '<li><span class="empty">అమ్మకాలు నమోదైన తర్వాత ఇక్కడ కనిపిస్తాయి.</span></li>';
+      || '<li class="none"><span class="empty">అమ్మకాలు నమోదైన తర్వాత ఇక్కడ కనిపిస్తాయి.</span></li>';
 
     $('stockList').innerHTML = r.products.map((p) => {
       const tag = p.flags.includes('out') ? '<span class="tag out">అయిపోయింది</span>' : p.flags.includes('low') ? '<span class="tag low">తక్కువ</span>' : p.flags.includes('expired') || p.flags.includes('expiring') ? '<span class="tag exp">గడువు</span>' : '';
       const price = p.cost || p.sell ? `${p.cost ? rupee(p.cost) : '?'} → ${p.sell ? rupee(p.sell) : '?'}${p.margin !== null ? ` (${p.margin}%)` : ''}` : 'ధర నమోదు లేదు';
-      return `<li><div><div class="who">${esc(p.name)}${tag}</div><div class="items">${price}${p.nextExpiry ? `<br>గడువు ${fmtDate(p.nextExpiry)}` : ''}</div></div><div class="qty ${p.qty <= 0 ? 'zero' : ''}">${qtyText(p)}</div></li>`;
+      return `<li>${avatar(p.name, 'item')}<div class="main"><div class="who">${esc(p.name)}${tag}</div><div class="sub">${price}</div>${p.nextExpiry ? `<div class="meta">గడువు ${fmtDate(p.nextExpiry)}</div>` : ''}</div><div class="end"><div class="qty ${p.qty <= 0 ? 'zero' : ''}">${qtyText(p)}</div>${p.daysLeft !== null && p.qty > 0 ? `<div class="meta">~${p.daysLeft} రోజులు</div>` : ''}</div></li>`;
     }).join('') || '<li><span class="empty">ఇంకా సరుకు నమోదు లేదు. పైన బటన్ నొక్కి చెప్పండి.</span></li>';
   }
 

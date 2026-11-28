@@ -43,10 +43,12 @@ function istDate(base = new Date(), addDays = 0) {
 /** Relative due dates: repu (tomorrow), ellundi (day after), vacche vaaram (next week), N rojulo. */
 function findDueDate(tokens, now) {
   const ns = tokens.map((t) => t.n);
-  if (ns.includes(norm('repu')) || ns.includes(norm('రేపు')) || ns.includes('tomorow') || ns.includes('kal')) {
+  // Browser speech often drops the final vowel: "రేప్" / "rep" still means repu (tomorrow).
+  const TOMORROW = ['repu', 'రేపు', 'రేప్', 'repatiki', 'రేపటికి', 'tomorrow', 'kal'].map(norm);
+  if (ns.some((n) => TOMORROW.includes(n) || n === 'rep')) {
     return { date: istDate(now, 1), label: 'repu' };
   }
-  if (ns.includes(norm('ellundi')) || ns.includes(norm('ఎల్లుండి')) || ns.includes('parson')) {
+  if (['ellundi', 'ఎల్లుండి', 'ఎల్లుండ్', 'parson'].map(norm).some((w) => ns.includes(w))) {
     return { date: istDate(now, 2), label: 'ellundi' };
   }
   const weekIdx = ns.findIndex((n) => n === norm('vaaram') || n === norm('వారం') || n === 'vek' || n === 'week');

@@ -58,12 +58,91 @@ const ITEM_LIST = [
   ['ఐస్ క్రీమ్', 'ice cream', 'icecream', 'ఐస్క్రీమ్', 'ఐస్‌క్రీమ్'],
   ['శనగపిండి', 'besan', 'besan', 'senagapindi', 'శనగపిండి'],
   ['పెసరపప్పు', 'moong dal', 'pesarapappu', 'పెసరపప్పు', 'moong'],
-  ['కొబ్బరి నూనె', 'coconut oil', 'kobbari', 'కొబ్బరి', 'coconut'],
+  ['కొబ్బరి నూనె', 'coconut oil', 'kobbarinune', 'కొబ్బరినూనె', 'coconutoil', 'parachute'],
   ['అటుకులు', 'poha', 'atukulu', 'అటుకులు', 'poha'],
   ['సేమియా', 'vermicelli', 'semiya', 'సేమియా', 'vermicelli'],
   ['పుల్లలు', 'matchbox', 'aggipetti', 'అగ్గిపెట్టె', 'matchbox', 'matches'],
   ['డిటర్జెంట్', 'detergent', 'surf', 'rin', 'tide', 'detergent', 'సర్ఫ్', 'డిటర్జెంట్'],
   ['బ్యాటరీ', 'batteries', 'battery', 'batteries', 'బ్యాటరీ'],
+
+  // Vegetables and fruit
+  ['బెండకాయలు', 'okra', 'bendakaya', 'bendakayalu', 'బెండకాయ', 'బెండకాయలు', 'bhindi', 'okra'],
+  ['వంకాయలు', 'brinjal', 'vankaya', 'vankayalu', 'వంకాయ', 'వంకాయలు', 'brinjal', 'baingan'],
+  ['పచ్చిమిర్చి', 'green chillies', 'pachimirchi', 'mirapakaya', 'mirapakayalu', 'పచ్చిమిర్చి', 'మిరపకాయలు', 'chilli', 'chillies'],
+  ['క్యారెట్', 'carrot', 'carrot', 'carrots', 'క్యారెట్', 'క్యారెట్లు'],
+  ['క్యాబేజీ', 'cabbage', 'cabbage', 'క్యాబేజీ'],
+  ['కొత్తిమీర', 'coriander leaves', 'kothimeera', 'కొత్తిమీర', 'coriander'],
+  ['కరివేపాకు', 'curry leaves', 'karivepaku', 'కరివేపాకు', 'curryleaves'],
+  ['నిమ్మకాయలు', 'lemons', 'nimmakaya', 'nimmakayalu', 'నిమ్మకాయ', 'నిమ్మకాయలు', 'lemon', 'lemons', 'nimbu'],
+  ['అరటిపండ్లు', 'bananas', 'aratipandu', 'aratipandlu', 'అరటిపండు', 'అరటిపండ్లు', 'banana', 'bananas', 'kela'],
+  ['ఆపిల్', 'apples', 'apple', 'apples', 'ఆపిల్', 'ఆపిల్స్'],
+  ['మామిడికాయలు', 'mangoes', 'mamidikaya', 'mamidi', 'మామిడి', 'మామిడికాయ', 'mango', 'mangoes'],
+  ['కొబ్బరికాయ', 'coconut', 'kobbarikaya', 'kobbari', 'కొబ్బరికాయ', 'కొబ్బరి', 'coconut', 'nariyal'],
+  ['దోసకాయ', 'cucumber', 'dosakaya', 'దోసకాయ', 'cucumber', 'kheera'],
+  ['బీరకాయ', 'ridge gourd', 'beerakaya', 'బీరకాయ'],
+  ['సొరకాయ', 'bottle gourd', 'sorakaya', 'సొరకాయ', 'lauki'],
+  ['పాలకూర', 'spinach', 'palakura', 'పాలకూర', 'spinach'],
+  ['గోంగూర', 'gongura', 'gongura', 'గోంగూర'],
+  ['బీన్స్', 'beans', 'beans', 'బీన్స్'],
+  ['ముల్లంగి', 'radish', 'mullangi', 'ముల్లంగి', 'radish', 'mooli'],
+
+  // Grains, pulses and flours
+  ['బాస్మతి బియ్యం', 'basmati rice', 'basmati', 'బాస్మతి'],
+  ['సోనా మసూరి', 'sona masoori', 'sonamasoori', 'masoori', 'మసూరి'],
+  ['మైదా', 'maida', 'maida', 'మైదా'],
+  ['ఇడ్లీ రవ్వ', 'idli rava', 'idli', 'ఇడ్లీ', 'idlirava'],
+  ['జొన్నలు', 'jowar', 'jonnalu', 'జొన్నలు', 'jowar'],
+  ['రాగులు', 'ragi', 'ragulu', 'ragi', 'రాగులు', 'రాగి'],
+  ['సజ్జలు', 'bajra', 'sajjalu', 'సజ్జలు', 'bajra'],
+  ['శనగలు', 'chickpeas', 'senagalu', 'శనగలు', 'chana', 'chickpeas'],
+  ['బొబ్బర్లు', 'cowpeas', 'bobbarlu', 'బొబ్బర్లు', 'lobia'],
+  ['పల్లీలు', 'groundnuts', 'pallilu', 'palli', 'పల్లీలు', 'పల్లి', 'groundnut', 'groundnuts', 'peanuts'],
+
+  // Spices and masalas
+  ['జీలకర్ర', 'cumin', 'jeelakarra', 'జీలకర్ర', 'jeera', 'cumin'],
+  ['ఆవాలు', 'mustard seeds', 'aavalu', 'avalu', 'ఆవాలు', 'mustard', 'rai'],
+  ['మెంతులు', 'fenugreek', 'menthulu', 'మెంతులు', 'methi', 'fenugreek'],
+  ['మిరియాలు', 'black pepper', 'miriyalu', 'మిరియాలు', 'pepper', 'kalimirch'],
+  ['లవంగాలు', 'cloves', 'lavangalu', 'లవంగాలు', 'cloves', 'laung'],
+  ['యాలకులు', 'cardamom', 'yalakulu', 'యాలకులు', 'elaichi', 'cardamom'],
+  ['దాల్చిన చెక్క', 'cinnamon', 'dalchina', 'దాల్చిన', 'cinnamon'],
+  ['ధనియాలు', 'coriander seeds', 'dhaniyalu', 'ధనియాలు', 'dhaniya'],
+  ['గరం మసాలా', 'garam masala', 'masala', 'garammasala', 'మసాలా'],
+  ['సాంబార్ పొడి', 'sambar powder', 'sambar', 'సాంబార్'],
+  ['ఆవకాయ', 'pickle', 'avakaya', 'uragaya', 'ఆవకాయ', 'ఊరగాయ', 'pickle', 'achar'],
+  ['అప్పడాలు', 'papad', 'appadalu', 'అప్పడాలు', 'papad', 'appalam'],
+  ['వేరుశనగ నూనె', 'groundnut oil', 'groundnutoil', 'pallinune', 'వేరుశనగనూనె'],
+  ['సన్‌ఫ్లవర్ నూనె', 'sunflower oil', 'sunflower', 'సన్‌ఫ్లవర్', 'సన్ఫ్లవర్'],
+  ['తేనె', 'honey', 'tene', 'తేనె', 'honey', 'shahad'],
+
+  // Bakery, snacks and drinks
+  ['బన్', 'buns', 'bun', 'buns', 'బన్', 'బన్లు'],
+  ['రస్క్', 'rusk', 'rusk', 'rusks', 'రస్క్'],
+  ['కేక్', 'cake', 'cake', 'cakes', 'కేక్'],
+  ['మిక్చర్', 'namkeen', 'mixture', 'namkeen', 'మిక్చర్'],
+  ['సోడా', 'soda', 'soda', 'సోడా'],
+  ['మజ్జిగ', 'buttermilk', 'majjiga', 'మజ్జిగ', 'buttermilk', 'chaas'],
+  ['హార్లిక్స్', 'health drink', 'horlicks', 'boost', 'bournvita', 'హార్లిక్స్', 'బూస్ట్'],
+  ['పాస్తా', 'pasta', 'pasta', 'పాస్తా'],
+  ['కెచప్', 'ketchup', 'ketchup', 'sauce', 'కెచప్'],
+  ['జామ్', 'jam', 'jam', 'kissan', 'జామ్'],
+
+  // Household and personal care
+  ['టూత్ బ్రష్', 'toothbrush', 'toothbrush', 'brush', 'బ్రష్'],
+  ['హెయిర్ ఆయిల్', 'hair oil', 'hairoil', 'హెయిర్ఆయిల్'],
+  ['డెటాల్', 'antiseptic', 'dettol', 'savlon', 'డెటాల్'],
+  ['హార్పిక్', 'toilet cleaner', 'harpic', 'హార్పిక్'],
+  ['డిష్‌వాష్', 'dishwash', 'vim', 'pril', 'dishwash', 'విమ్'],
+  ['కొవ్వొత్తులు', 'candles', 'kovvothi', 'kovvothulu', 'కొవ్వొత్తి', 'కొవ్వొత్తులు', 'candle', 'candles'],
+  ['దోమల కాయిల్', 'mosquito coil', 'coil', 'goodnight', 'allout', 'mortein', 'కాయిల్'],
+  ['ప్యాడ్స్', 'sanitary pads', 'pads', 'whisper', 'stayfree', 'ప్యాడ్స్'],
+  ['డైపర్లు', 'diapers', 'diaper', 'diapers', 'pampers', 'డైపర్'],
+  ['బ్లేడ్లు', 'razor blades', 'blade', 'blades', 'razor', 'బ్లేడ్'],
+  ['పెన్', 'pen', 'pen', 'pens', 'పెన్', 'పెన్నులు'],
+  ['నోట్‌బుక్', 'notebook', 'notebook', 'book', 'పుస్తకం', 'pustakam', 'నోట్బుక్'],
+  ['క్యారీ బ్యాగ్', 'carry bags', 'cover', 'covers', 'carrybag', 'కవర్', 'కవర్లు'],
+  ['లైటర్', 'lighter', 'lighter', 'లైటర్'],
+  ['బీడీలు', 'beedi', 'beedi', 'beedilu', 'బీడీ', 'బీడీలు'],
 ];
 const ITEMS = new Map();
 for (const [te, en, ...spellings] of ITEM_LIST) {
@@ -200,6 +279,9 @@ function findAmountAndItems(tokens) {
       if (!isQtyOfNext && !isTotal) { entry.price = after.value; usedNum.add(after); }
     }
     if (items.some((x) => x.name === entry.name && x.qty === entry.qty)) continue;
+    // Second word of a two-word item ("idli rava", "kandi pappu"): already counted in the first.
+    const prevItem = itemFor(tokens[i - 1]);
+    if (prevItem && entry.qty === null && prevItem.en !== item.en && prevItem.en.split(' ').includes(item.en.split(' ').pop())) continue;
     items.push(entry);
   }
 

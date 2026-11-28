@@ -229,3 +229,27 @@ test('a number or item after the name does not make the match fuzzy', () => {
     assert.equal(parse(s, ctx).customer.name, 'రమేష్', s);
   }
 });
+
+test('over 100 everyday items are recognised in Telugu, romanised and English', () => {
+  const en = (s) => parse(s, ctx).items.map((i) => i.en);
+  assert.deepEqual(en('రమేష్ అర కిలో జీలకర్ర, 2 నిమ్మకాయలు, ఒక కొబ్బరికాయ అప్పు'), ['cumin', 'lemons', 'coconut']);
+  assert.deepEqual(en('Ramesh 1 kilo bendakayalu 2 packets idli rava appu'), ['okra', 'idli rava']);
+  assert.deepEqual(en('Ramesh oka harpic rendu soaps appu'), ['toilet cleaner', 'soap']);
+  assert.deepEqual(en('Ramesh 2 kilo kandi pappu appu'), ['toor dal']);
+  const src = require('fs').readFileSync(require('path').join(__dirname, '..', 'src', 'parser.js'), 'utf8');
+  const block = src.slice(src.indexOf('const ITEM_LIST = ['), src.indexOf('];', src.indexOf('const ITEM_LIST = [')));
+  assert.ok((block.match(/^\s*\['/gm) || []).length >= 100);
+});
+
+test('new items do not swallow customer names or common words', () => {
+  assert.equal(parse('Ravi 50 rupayalu appu', ctx).newCustomerName, 'Ravi');
+  assert.equal(parse('Ramesh 100 jama chesadu', ctx).intent, 'payment');
+  assert.equal(parse('Ramesh 100 icchadu', ctx).items.length, 0);
+});
+
+test('half and quarter quantities: అర కిలో, పావు కిలో', () => {
+  const q = (s) => parse(s, ctx).items.map((i) => [i.en, i.qty]);
+  assert.deepEqual(q('రమేష్ అర కిలో జీలకర్ర అప్పు'), [['cumin', 0.5]]);
+  assert.deepEqual(q('Ramesh pavu kilo menthulu appu'), [['fenugreek', 0.25]]);
+  assert.deepEqual(q('Ramesh rendu kilolu biyyam appu'), [['rice', 2]]);
+});
